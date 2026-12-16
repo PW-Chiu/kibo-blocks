@@ -202,6 +202,32 @@
     (b, g, u) => 'api.send_wrench(' + u.v('F', '[0, 0, 0]') + ', ' + u.v('T', '[0, 0, 0]') + ')\n');
   both('kibo_send_wrench_xyz', (b, g, u) => 'api.send_wrench([' + ['FX', 'FY', 'FZ'].map((n) => u.v(n, '0')).join(', ') + '], [' + ['TX', 'TY', 'TZ'].map((n) => u.v(n, '0')).join(', ') + ']);\n',
     (b, g, u) => 'api.send_wrench([' + ['FX', 'FY', 'FZ'].map((n) => u.v(n, '0')).join(', ') + '], [' + ['TX', 'TY', 'TZ'].map((n) => u.v(n, '0')).join(', ') + '])\n');
+  both('kibo_pd_fly', (b, g, u) => 'await api.pd_fly(' + u.v('ID', '0') + ', ' + u.v('KP', '1') + ', ' + u.v('KD', '4.5') + ');\n', (b, g, u) => {
+    g.definitions_.import_math = 'import math';
+    const F = g.provideFunction_('pd_fly', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(cp_id, kp, kd):',
+      '    # 力 = KP * 位置誤差 - KD * 速度，加上自動煞車，邊飛邊轉，停穩才結束',
+      '    cp = api.find_checkpoint(cp_id)',
+      "    goal, tq = cp['position'], cp['attitude']['quaternion']",
+      '    t0 = api.ros_time()',
+      '    while api.ros_time() - t0 < 120 and not api.is_shutdown():',
+      '        q, vel, om = api.orientation(), api.velocity(), api.angular_velocity()',
+      '        e = v_sub(goal, api.position()); d = v_len(e)',
+      '        if d < 0.05 and v_len(vel) < 0.015 and api.judge_centering(cp) < 8 and api.judge_roll(cp) < 8:',
+      '            api.stop_wrench()',
+      '            return True',
+      '        u = v_scale(e, 1.0 / d) if d > 1e-6 else [0, 0, 0]',
+      '        along = v_dot(vel, u); side = v_sub(vel, v_scale(u, along))',
+      '        cap = min(0.25, math.sqrt(2 * 0.01 * d), 0.35 * d + 0.005)  # 煞得住的最快速度',
+      '        push = min(kp * d - kd * along, 20 * (cap - along))',
+      '        f = v_clamp_len(v_sub(v_scale(u, push), v_scale(side, max(kd, 8))), 0.45)',
+      '        r = q_error_vec(q, tq); th = v_len(r)',
+      '        spin = min(math.sqrt(0.15 * th), 1.2 * th) / th if th > 1e-6 else 0',
+      '        api.send_wrench(world_to_body(f, q), v_clamp_len(v_scale(v_sub(v_scale(r, spin), om), 0.04), 0.015))',
+      '        api.rate_sleep()',
+      '    api.stop_wrench()',
+      '    return False']);
+    return F + '(' + u.v('ID', '0') + ', ' + u.v('KP', '1') + ', ' + u.v('KD', '4.5') + ')\n';
+  });
   both('kibo_stop_wrench', () => 'api.stop_wrench();\n', () => 'api.stop_wrench()\n');
   both('kibo_move_to', (b, g, u) => 'await api.move_to(' + u.v('POS', 'api.position()') + ', ' + u.v('Q', 'api.orientation()') + ', ' + (b.getInput('TIMEOUT') ? u.v('TIMEOUT', '300') : '300') + ');\n',
     (b, g, u) => 'api.move_to(' + u.v('POS', 'api.position()') + ', ' + u.v('Q', 'api.orientation()') + ', ' + (b.getInput('TIMEOUT') ? u.v('TIMEOUT', '300') : '300') + ')\n');
@@ -331,7 +357,7 @@
     need_xyz: { kibo_vec_get: ['V', '□ 的 x／y／z'] },
     need_cp: { kibo_cp_prop: ['CP', '檢查點 □ 的 …'], kibo_is_goal: ['CP', '□ 是終點嗎'], kibo_judge_dist: ['CP', '現在到 □ 的距離'], kibo_judge_center: ['CP', '現在對 □ 的置中角'], kibo_judge_roll: ['CP', '現在對 □ 的 roll 誤差'], kibo_judge_level: ['CP', '現在通知 □ 會拿到的等級'] },
     need_iter: { controls_forEach: ['LIST', '對 □ 裡的每一個'] },
-    need_num: { kibo_wait: ['SEC', '等待 □ 秒'], kibo_send_wrench_xyz: ['FX,FY,FZ,TX,TY,TZ', '送出推力'], kibo_vec: ['X,Y,Z', '向量 x y z'], kibo_vec_scale: ['S', '向量 × 數字 □'], kibo_vec_clamp: ['MAX', '長度限制在 □ 以內'],
+    need_num: { kibo_wait: ['SEC', '等待 □ 秒'], kibo_pd_fly: ['KP,KD', '用 PD 控制飛到檢查點 … KP □ KD □'], kibo_send_wrench_xyz: ['FX,FY,FZ,TX,TY,TZ', '送出推力'], kibo_vec: ['X,Y,Z', '向量 x y z'], kibo_vec_scale: ['S', '向量 × 數字 □'], kibo_vec_clamp: ['MAX', '長度限制在 □ 以內'],
       kibo_quat: ['X,Y,Z,W', '四元數 x y z w'], kibo_quat_axis_angle: ['DEG', '旋轉 □ 度'], kibo_quat_slerp: ['T', '轉了 □'], controls_for: ['FROM,TO,BY', '用 i 從 □ 數到 □'], controls_repeat_ext: ['TIMES', '重複 □ 次'], math_arithmetic: ['A,B', '加減乘除'], math_modulo: ['DIVIDEND,DIVISOR', '餘數'],
       math_single: ['NUM', '平方根／絕對值'], math_round: ['NUM', '四捨五入'], math_constrain: ['VALUE,LOW,HIGH', '限制在 □ 到 □ 之間'],
       kibo_idiv: ['A,B', '商'], kibo_add3: ['A,B,C', '三個數相加'], kibo_square: ['X', '平方'], kibo_minmax: ['A,B', '比較小／比較大'], kibo_round_n: ['X,N', '四捨五入'], kibo_range: ['A,B', '整數清單'] },

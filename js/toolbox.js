@@ -47,6 +47,9 @@
     { kind: 'sep', gap: 40 },
     label('🎮 ② PD 推力控制'),
     label('內建控制器是「先移動、到了才轉動」；自己寫 PD 才能邊走邊轉'),
+    label('簡單：一塊就飛過去，只要填 KP、KD（會自動煞車）'),
+    blk('kibo_pd_fly', { ID: IDV, KP: N(1), KD: N(4.5) }),
+    label('── 想自己從頭寫 PD 的話 ──'),
     label('Kd 太小會衝過頭，要自己調參數'),
     label('位置誤差 = 目標位置 − 目前位置'),
     label('力 = Kp × 位置誤差 − Kd × 速度（建議 Kp ≈ 1、Kd ≈ 4～6）'),
@@ -117,6 +120,8 @@
         label('時間'), blk('kibo_mission_time'),
       ] },
       { kind: 'category', name: '動作', colour: C.motion, contents: [
+        label('PD 控制：只要填 KP、KD，會自動煞車、邊飛邊轉'),
+        blk('kibo_pd_fly', { ID: IDV, KP: N(1), KD: N(4.5) }),
         label('送出推力：力和扭力都用機體座標'),
         blk('kibo_send_wrench', { F: VEC(0, 0, 0), T: VEC(0, 0, 0) }), blk('kibo_stop_wrench'),
         blk('kibo_rate_sleep'),

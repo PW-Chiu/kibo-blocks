@@ -217,6 +217,26 @@
         is_shutdown() { return R.stopped; },
         // 動作
         send_wrench(f, t) { R.check(); w.setWrench(vec3(f), vec3(t)); },
+        // 一塊積木的 PD 飛行：力 = KP × 位置誤差 − KD × 速度，再加上自動煞車（飛向目標的速度不超過煞得住的速度），邊飛邊轉
+        async pd_fly(id, kp, kd) {
+          const cp = this.checkpoint_by_id(id), goal = cp.position, tq = cp.attitude.quaternion, t0 = w.t;
+          kp = Number(kp); kd = Number(kd);
+          if (!(kp > 0) || !(kd >= 0)) throw new Error('「用 PD 控制飛到檢查點」的 KP 要大於 0，KD 不能是負的');
+          while (w.t - t0 < 120) {
+            R.check();
+            const q = this.orientation(), vel = this.velocity(), om = this.angular_velocity(), e = K.v_sub(goal, this.position()), d = K.v_len(e);
+            if (d < 0.05 && K.v_len(vel) < 0.015 && this.judge_centering(cp) < 8 && this.judge_roll(cp) < 8) { this.stop_wrench(); return true; }
+            const u = d > 1e-6 ? K.v_scale(e, 1 / d) : [0, 0, 0], along = K.v_dot(vel, u), side = K.v_sub(vel, K.v_scale(u, along));
+            const cap = Math.min(0.25, Math.sqrt(2 * 0.01 * d), 0.35 * d + 0.005);
+            const push = Math.min(kp * d - kd * along, 20 * (cap - along));
+            const f = K.v_clamp_len(K.v_sub(K.v_scale(u, push), K.v_scale(side, Math.max(kd, 8))), 0.45);
+            const r = K.q_error_vec(q, tq), th = K.v_len(r), spin = th > 1e-6 ? Math.min(Math.sqrt(0.15 * th), 1.2 * th) / th : 0;
+            w.setWrench(K.world_to_body(f, q), K.v_clamp_len(K.v_scale(K.v_sub(K.v_scale(r, spin), om), 0.04), 0.015));
+            await this.rate_sleep();
+          }
+          this.stop_wrench(); H.log('warn', 'PD 控制飛了 120 秒還沒到檢查點 ' + fmt(id) + '，先往下執行（KP 加大，或 KD 減小）');
+          return false;
+        },
         stop_wrench() { w.setWrench([0, 0, 0], [0, 0, 0]); },
         async move_to(pos, q, timeout) {
           R.check();

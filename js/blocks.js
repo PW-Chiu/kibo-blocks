@@ -107,6 +107,8 @@
       tooltip: '發布 /ctl/wrench（WrenchStamped）。力的單位是 N、扭力是 N·m，都是機體座標。8 顆風扇共用：力大約 0.55 N、扭力約 0.04 就飽和；同時要大推力和大扭力時兩邊都會打折。指令延遲約 0.1 秒。' }),
     stmt({ type: 'kibo_send_wrench_xyz', message0: '🚀 送出推力：力 x %1 y %2 z %3 扭力 x %4 y %5 z %6', args0: [num('FX'), num('FY'), num('FZ'), num('TX'), num('TY'), num('TZ')], colour: C.motion,
       tooltip: '和上一塊一樣，直接填 6 個數字。' }),
+    stmt({ type: 'kibo_pd_fly', message0: '🎯 用 PD 控制飛到檢查點 ID %1 KP %2 KD %3', args0: [num('ID'), num('KP'), num('KD')], colour: C.motion,
+      tooltip: '一塊積木就用推力飛過去，邊飛邊轉，停穩了才往下執行。力 = KP × 位置誤差 − KD × 速度。KP 越大推得越用力，KD 越大飛得越慢、越穩。快到的時候會自動煞車，所以不容易衝過頭。轉成機體座標、扭力、等待、到達判斷都幫你做好了。建議從 KP = 1、KD = 4.5 開始。超過 120 秒還沒到就會放棄，往下執行。' }),
     stmt({ type: 'kibo_stop_wrench', message0: '🛑 推力歸零', colour: C.motion,
       tooltip: '送出全部為 0 的 wrench。注意：太空裡沒有摩擦力，推力歸零後機器人會繼續漂！' }),
     stmt({ type: 'kibo_move_to', message0: '🧭 用內建控制器飛到 位置 %1 姿態 %2', args0: [any('POS'), any('Q')], colour: C.motion,
@@ -213,6 +215,7 @@
   // 預設數字影子積木，讓積木拖出來就能用
   window.KIBO_SHADOWS = {
     kibo_find_cp: { ID: 1 }, kibo_notify_cp: { ID: 1 }, kibo_notify_cp_ok: { ID: 1 },
+    kibo_pd_fly: { ID: 1, KP: 1, KD: 4.5 },
     kibo_send_wrench_xyz: { FX: 0, FY: 0, FZ: 0, TX: 0, TY: 0, TZ: 0 },
     kibo_list_at: { N: 1 }, kibo_idiv: { A: 7, B: 3 }, kibo_round_n: { X: 3.14159, N: 2 }, kibo_minmax: { A: 1, B: 2 }, kibo_cast: { X: 3.7 }, kibo_range: { A: 1, B: 5 }, kibo_slice: { A: 1, B: 3 }, kibo_cp_info: { N: 1 }, kibo_id_info: { ID: 1 }, kibo_move_to_id: { ID: 1 }, kibo_square: { X: 3 }, kibo_add3: { A: 1, B: 1, C: 1 }, kibo_wait: { SEC: 1 }, kibo_vec: { X: 0, Y: 0, Z: 0 }, kibo_vec_scale: { S: 1 }, kibo_vec_clamp: { MAX: 0.5 },
     kibo_quat: { X: 0, Y: 0, Z: 0, W: 1 }, kibo_quat_axis_angle: { DEG: 90 }, kibo_quat_slerp: { T: 0.5 },
