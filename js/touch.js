@@ -127,4 +127,41 @@
   }
   window.addEventListener('pointerup', end, true);
   window.addEventListener('pointercancel', end, true);
+  // ---- 點選積木後，旁邊出現「複製」按鈕（平板沒有 Ctrl+C、也沒有右鍵） ----
+  const host = document.getElementById('blocklyDiv'), btn = document.createElement('button');
+  btn.id = 'dupBtn'; btn.hidden = true; btn.textContent = '📋 複製'; btn.title = '複製這塊積木';
+  host.appendChild(btn);
+  let touching = false, fingerDown = false, queued = false;
+  function placeBtn() {
+    queued = false;
+    const b = touching && !fingerDown && !ws.isDragging() && !Blockly.WidgetDiv.isVisible() && !Blockly.DropDownDiv.isVisible() && Blockly.common.getSelected();
+    if (!b || b.workspace !== ws || b.type === 'kibo_on_start' || !b.getRootBlock || b.isShadow() || !b.isDeletable() || !b.isMovable() || !b.isDuplicatable()) { btn.hidden = true; return; }
+    const h = host.getBoundingClientRect(), r = b.pathObject.svgPath.getBoundingClientRect();
+    const tb = ws.getToolbox(), left = (tb ? tb.getWidth() : 0) + 6;
+    if (r.bottom < h.top || r.top > h.bottom || r.right < h.left + left || r.left > h.right) { btn.hidden = true; return; } // 積木不在畫面上
+    btn.hidden = false;
+    const w = btn.offsetWidth, ht = btn.offsetHeight;
+    // 放在積木右邊；放不下就放上面，再不行就貼著邊
+    let x = r.right - h.left + 10, y = r.top - h.top;
+    if (x + w > h.width - 6) { x = r.right - h.left - w; y = r.top - h.top - ht - 10; }
+    btn.style.left = Math.max(left, Math.min(x, h.width - w - 6)) + 'px';
+    btn.style.top = Math.max(6, Math.min(y, h.height - ht - 6)) + 'px';
+    btn._id = b.id;
+  }
+  const refreshBtn = () => { if (!queued) { queued = true; setTimeout(placeBtn, 30); } };
+  window.addEventListener('pointerdown', (e) => {
+    if (passing || btn.contains(e.target)) return;
+    touching = e.pointerType !== 'mouse'; fingerDown = true; btn.hidden = true;
+  }, true);
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { fingerDown = false; setTimeout(refreshBtn, 50); }, true);
+  ws.addChangeListener(refreshBtn);
+  btn.addEventListener('pointerdown', (e) => e.preventDefault()); // 不要搶走選取
+  btn.onclick = () => {
+    const b = ws.getBlockById(btn._id), data = b && b.toCopyData(); if (!data) return;
+    Blockly.Events.setGroup(true);
+    const c = Blockly.clipboard.paste(data, ws);
+    Blockly.Events.setGroup(false);
+    if (c) { Blockly.common.setSelected(c); c.bringToFront(); } // 選中新的那塊、放到最上層，直接就能拖走
+    refreshBtn();
+  };
 })();
