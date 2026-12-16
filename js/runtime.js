@@ -53,7 +53,7 @@
     }
     // 逐塊發亮：只記下「現在跑到哪一塊」，等模擬時間真的往前走（畫面更新）時才亮，
     // 而且最快每 0.25 秒換一次。這樣每秒呼叫 20 次的 PD 控制不會一直閃。
-    hl(id) { if (this.highlight) this.wantHl = id; }
+    hl(id) { this.cur = id; if (this.highlight) this.wantHl = id; } // cur = 現在跑到的積木，出錯時要在上面畫叉叉
     flushHl() {
       if (!this.highlight || this.wantHl === this.lastHl) return;
       const now = performance.now();
@@ -261,18 +261,18 @@
       const body = jsCode + '\nif (typeof user_main !== "function") throw new Error("找不到「當程式開始執行時」積木");\nawait user_main();\n';
       const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
       let fn;
-      try { fn = new AsyncFunction('api', '__yield', '__hl', ...names, body); }
+      try { fn = new AsyncFunction('api', '__yield', '__hl', '__at', '__back', ...names, body); }
       catch (e) { return { ok: false, error: new Error('產生的程式有語法錯誤：' + e.message) }; }
       try {
-        await fn(api, () => this.yieldLoop(), (id) => this.hl(id), ...names.map((n) => helpers[n]));
+        await fn(api, () => this.yieldLoop(), (id) => this.hl(id), (id) => { this.cur = id; }, (id, v) => { this.cur = id; return v; }, ...names.map((n) => helpers[n]));
         // 程式結束後再模擬一下，讓還沒回覆的通知回來
         const t0 = this.w.t; while (this.pending != null && this.w.t - t0 < 5) await this.advance(0.05);
         return { ok: true };
       } catch (e) {
         if (e && e.stopRun) return { ok: true, stopped: true };
         // 瀏覽器自己的英文錯誤換成看得懂的話
-        if (e instanceof TypeError || e instanceof ReferenceError) { console.warn(e); e = new Error('有一格是空的，或放了不對的東西。請看正在發亮的那塊積木（' + e.message + '）'); }
-        return { ok: false, error: e };
+        if (e instanceof TypeError || e instanceof ReferenceError) { console.warn(e); e = new Error('有一格是空的，或放了不對的東西。請看打叉叉的那塊積木（' + e.message + '）'); }
+        return { ok: false, error: e, blockId: this.cur };
       }
     }
   }

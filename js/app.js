@@ -16,10 +16,12 @@
     trashcan: true, move: { scrollbars: true, drag: true, wheel: true }, sounds: true,
   });
   window.KiboWS = ws;
+  let errMark = null; // 出錯的積木（叉叉）
   window.KiboApp = { get world() { return world; }, get running() { return !!runner; } };
 
   function loadState(state) {
     Blockly.Events.disable();
+    clearErrMark();
     try { ws.clear(); Blockly.serialization.workspaces.load(state, ws); } finally { Blockly.Events.enable(); }
     ensureHat(); refreshCode();
   }
@@ -47,6 +49,8 @@
   let saveTimer = null;
   ws.addChangeListener((e) => {
     if (e.isUiEvent) return;
+    // 程式真的改了，舊的叉叉就不準了（只是搬動旁邊的積木不算）
+    if (errMark && (!ws.getBlockById(errMark.id) || (!ws.isDragging() && window.KiboGen.genJS(ws).code !== errMark.code))) clearErrMark();
     clearTimeout(saveTimer);
     window.KiboDirty = true; // 有改過積木：重新整理前要提醒（網頁不會記住積木）
     saveTimer = setTimeout(refreshCode, 300);
@@ -293,8 +297,37 @@
     });
   }
 
+  // ---------------- 出錯的積木：畫紅框和叉叉 ----------------
+  function clearErrMark() {
+    if (!errMark) return;
+    const m = errMark; errMark = null;
+    m.badge.remove(); m.root.classList.remove('kibo-err');
+  }
+  function showErrBlock(center) {
+    const b = errMark && ws.getBlockById(errMark.id); if (!b) return;
+    // 小螢幕打開舞台時看不到積木：先收起舞台
+    if (getComputedStyle($('blocklyDiv')).display === 'none') setSide(false);
+    if (center) setTimeout(() => ws.centerOnBlock(b.id, true), 60);
+  }
+  function markError(id, msg) {
+    clearErrMark();
+    const b = id && ws.getBlockById(id); if (!b || !b.rendered) return false;
+    const NS = 'http://www.w3.org/2000/svg', el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+    const root = b.getSvgRoot(), badge = el('g', { class: 'kibo-err-badge' }, root);
+    el('circle', { r: 15, class: 'bg' }, badge);
+    el('path', { d: 'M-6,-6 L6,6 M6,-6 L-6,6', class: 'x' }, badge);
+    el('title', {}, badge).textContent = msg;
+    root.classList.add('kibo-err');
+    // 按叉叉 → 再看一次原因
+    badge.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    badge.addEventListener('click', (e) => { e.stopPropagation(); alert('❌ ' + msg); });
+    errMark = { id, badge, root, code: window.KiboGen.genJS(ws).code };
+    return true;
+  }
+
   $('btnRun').onclick = async () => {
     if (runner) return;
+    clearErrMark();
     setSide(true);
     const { code, hats } = window.KiboGen.genJS(ws);
     if (!hats) { alert('找不到「🚩 當 程式開始執行 時」積木，請從「事件」拖一個出來。'); return; }
@@ -318,6 +351,14 @@
     const res = await runner.run(code);
     ws.highlightBlock(null);
     flushEvents(); frame();
+    if (!res.ok) {
+      const marked = markError(res.blockId, res.error && res.error.message ? res.error.message : String(res.error));
+      if (marked && getComputedStyle($('blocklyDiv')).display !== 'none') showErrBlock(true);
+      if (marked) setTimeout(() => { // 按那一行錯誤 → 跳到出錯的積木
+        const lines = pOut.querySelectorAll('.err'), l = lines[lines.length - 1]; if (!l) return;
+        const a = document.createElement('button'); a.className = 'goerr'; a.textContent = '👉 找到這塊積木'; a.onclick = () => showErrBlock(true); l.appendChild(a); pOut.scrollTop = pOut.scrollHeight;
+      }, 400);
+    }
     setTimeout(() => {
       const sc = world.score();
       if (!res.ok) { printLine('err', '❌ 程式錯誤：' + (res.error && res.error.message ? res.error.message : res.error), world.t); logLine('err', '❌ 程式錯誤：' + (res.error && res.error.message ? res.error.message : res.error), world.t); console.error(res.error); }

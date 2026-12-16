@@ -283,7 +283,7 @@
   PY.INDENT = '    ';
   JS.INFINITE_LOOP_TRAP = 'await __yield(%1);\n';
   JS.STATEMENT_PREFIX = '__hl(%1);\n';
-  JS.addReservedWords('__yield,__hl,user_main');
+  JS.addReservedWords('__yield,__hl,__at,__back,user_main');
 
   // 填錯格時要說清楚（例如「有幾項」放了數字），不能默默算錯。Python 遇到這些情況也會出錯。
   // 只包住變數或算出來的東西，直接寫的數字不用檢查。
@@ -332,7 +332,19 @@
     code = g.finish(code);
     return { code, hats };
   }
-  function genJS(ws) { return gen(ws, JS); }
+  // 記住「現在算到哪一塊」：算橢圓積木前記下它，算完再記回外面那塊。出錯時才知道叉叉要畫在哪裡。
+  // 直接寫的數字、文字、變數不會出錯，不用記（也不會讓程式變慢）。
+  const PLAIN = new Set(['math_number', 'text', 'variables_get', 'logic_boolean', 'logic_null', 'lists_create_empty']);
+  function genJS(ws) {
+    const orig = JS.blockToCode;
+    JS.blockToCode = function (b, ...rest) {
+      const c = orig.call(this, b, ...rest);
+      if (!b || !Array.isArray(c) || !c[0] || PLAIN.has(b.type)) return c;
+      const p = b.getParent();
+      return ['__back(' + JSON.stringify(p ? p.id : b.id) + ', (__at(' + JSON.stringify(b.id) + '), ' + c[0] + '))', JO.FUNCTION_CALL];
+    };
+    try { return gen(ws, JS); } finally { JS.blockToCode = orig; }
+  }
   function genPython(ws) {
     const saved = PY.STATEMENT_PREFIX; PY.STATEMENT_PREFIX = null; PY.INFINITE_LOOP_TRAP = null;
     const r = gen(ws, PY);
