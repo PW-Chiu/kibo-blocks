@@ -169,10 +169,19 @@
         '    near = tx - tail(d, V, acc, 0.1) if th < 0.5 else tx + tr - tail(th, R, ar, 0.5)',
         '    return max(tx + tr, near + 3)']);
     };
-    return { D, C, T: () => g.provideFunction_('leg_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):', '    return 2 * math.sqrt(' + D + '(a, b) / 0.012) + 3']) };
+    const Q = () => {
+      g.definitions_.import_math = 'import math';
+      return g.provideFunction_('pd_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):',
+        '    # PD 飛行大約要幾秒：加速和煞車 + 轉彎（邊飛邊轉，只多一點點）',
+        "    pose = lambda p: api.find_checkpoint(p)['attitude']['quaternion'] if isinstance(p, (int, float)) else None",
+        '    qa = pose(a) or api.orientation()',
+        '    turn = v_len(q_error_vec(qa, pose(b) or qa))',
+        '    return max(16.8 * math.sqrt(' + D + '(a, b)) + 0.25 * turn - 1.9, 5 * math.sqrt(turn), 0)']);
+    };
+    return { D, C, Q, T: () => g.provideFunction_('leg_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):', '    return 2 * math.sqrt(' + D + '(a, b) / 0.012) + 3']) };
   };
-  both('kibo_leg_dist', (b, g, u) => call('api.' + (u.f('OP') === 'time' ? 'leg_time_ctl(' : 'leg_distance(') + u.v('A') + ', ' + u.v('B') + ')'),
-    (b, g, u) => { const L = pyLeg(g); return pcall((u.f('OP') === 'time' ? L.C() : L.D) + '(' + u.v('A') + ', ' + u.v('B') + ')'); });
+  both('kibo_leg_dist', (b, g, u) => call('api.' + ({ time: 'leg_time_ctl(', pd: 'leg_time_pd(' }[u.f('OP')] || 'leg_distance(') + u.v('A') + ', ' + u.v('B') + ')'),
+    (b, g, u) => { const L = pyLeg(g); return pcall((u.f('OP') === 'time' ? L.C() : u.f('OP') === 'pd' ? L.Q() : L.D) + '(' + u.v('A') + ', ' + u.v('B') + ')'); });
   both('kibo_leg_time', (b, g, u) => call('api.leg_time(' + u.v('A') + ', ' + u.v('B') + ')'), (b, g, u) => {
     g.definitions_.import_math = 'import math'; return pcall(pyLeg(g).T() + '(' + u.v('A') + ', ' + u.v('B') + ')');
   });

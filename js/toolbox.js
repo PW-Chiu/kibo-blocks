@@ -34,7 +34,7 @@
     label('挑戰：只看距離最近，就一定最快嗎？'),
     label('── 距離怎麼算？──'),
     label('簡單：用「從 A 到 B 的距離」，填 ID 就算好'),
-    label('想比時間：把「從 A 到 B 的 距離」選成「時間」'),
+    label('想比時間：把「從 A 到 B 的 距離」選成「內建時間」或「PD 時間」'),
     label('自己算：dx = A 的 x − B 的 x（dy、dz 也一樣）'),
     label('距離 = 平方根( dx 的平方 + dy 的平方 + dz 的平方 )'),
     blk('kibo_vec_get', { V: B_('kibo_position') }), auto('kibo_add3'), auto('kibo_square'),

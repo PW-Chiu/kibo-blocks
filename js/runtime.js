@@ -165,6 +165,12 @@
           throw new Error('「從 □ 到 □」的兩格都要填：檢查點的 ID、目前位置、或座標 [x, y, z]');
         },
         leg_distance(a, b) { return K.v_dist(this.point_of(a), this.point_of(b)); },
+        // PD 積木大約要飛幾秒（KP 1、KD 4.5 實際飛 384 段量出來的，平均差 0.5 秒）。邊飛邊轉，所以轉彎只多一點點；很近的時候要等它轉完
+        leg_time_pd(a, b) {
+          const pose = (p) => { const c = Array.isArray(p) ? null : p && p.position ? p : this.checkpoint_by_id(p); return c && c.attitude ? c.attitude.quaternion : null; };
+          const qa = pose(a) || nav().orientation, turn = K.v_len(K.q_error_vec(qa, pose(b) || qa));
+          return Math.max(16.8 * Math.sqrt(this.leg_distance(a, b)) + 0.25 * turn - 1.9, 5 * Math.sqrt(turn), 0);
+        },
         // 內建控制器的飛行時間：停下來的位置用檢查點的姿態；目前位置、座標沒有姿態，就用現在的姿態
         leg_time_ctl(a, b) {
           const pose = (p) => { const c = Array.isArray(p) ? null : p && p.position ? p : this.checkpoint_by_id(p); return c && c.attitude ? c.attitude.quaternion : null; };
