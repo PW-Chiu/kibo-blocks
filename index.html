@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kibo 積木 — Kibo-RPC 程式學習工具</title>
+<meta name="description" content="Kibo 積木：用拖拉積木學 Kibo-RPC（Kibo 機器人程式競賽）的免費網頁工具。拖積木控制 Int-Ball2，在 3D 太空站裡模擬飛行，不用安裝。">
+<link rel="canonical" href="https://pw-chiu.github.io/kibo-blocks/">
+<meta property="og:title" content="Kibo 積木 — Kibo-RPC 程式學習工具">
+<meta property="og:description" content="用拖拉積木學 Kibo-RPC，在 3D 太空站裡模擬飛行，不用安裝。">
+<meta property="og:url" content="https://pw-chiu.github.io/kibo-blocks/">
+<style>body{visibility:hidden}</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/" } }</script>
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">🛰️ <b>Kibo 積木</b><span class="sub">Kibo-RPC 第 7 屆程式學習工具</span></div>
+  <div class="group">
+    <label>範例 <select id="exampleSel"></select></label>
+    <button id="btnLoadEx" title="載入選擇的範例（會取代目前的積木）">載入</button>
+  </div>
+  <div class="group">
+    <button id="btnSave" title="幫專案取名字，下載成 .json 檔">💾 存檔</button>
+    <button id="btnOpen" title="開啟 .json 專案檔">📂 開啟</button>
+    <input type="file" id="fileOpen" accept=".json" hidden>
+    <button id="btnPy" hidden title="下載可以直接放進比賽模擬器的 user_template.py">🐍 下載 Python</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="group">
+    <button id="btnSide" title="打開／收起右邊的舞台、檢查點資料、說明">🛰️ 顯示舞台</button>
+  </div>
+  <div class="group run">
+    <button id="btnRun" class="flag" title="開始模擬">🚩 執行</button>
+    <button id="btnStop" class="stop" title="停止" disabled>⏹ 停止</button>
+  </div>
+</header>
+<dialog id="saveDlg">
+  <form method="dialog">
+    <h3>💾 存檔</h3>
+    <label for="saveName">專案名稱</label>
+    <div class="row"><input id="saveName" maxlength="60" autocomplete="off" spellcheck="false"><span>.json</span></div>
+    <p id="saveHint"></p>
+    <div class="btns"><button type="button" id="saveCancel">取消</button><button type="submit" id="saveOk">下載</button></div>
+  </form>
+</dialog>
+<main class="side-hidden">
+  <section id="blocklyArea">
+    <div id="blocklyDiv"></div>
+    <div id="printBox">
+      <div class="pbar"><b>🖨️ print 輸出</b><span>「print 印出」積木印的東西會出現在這裡</span><button id="printClear">清除</button><button id="printToggle">▲ 打開</button></div>
+      <div id="printOut"></div>
+    </div>
+  </section>
+  <div id="splitter" title="拖曳調整寬度"></div>
+  <section id="side">
+    <div class="tabs">
+      <button class="tab active" data-tab="stage">🛰️ 舞台</button>
+      <button class="tab" data-tab="data">📋 檢查點資料</button>
+      <button class="tab" data-tab="code" hidden>🐍 Python 程式</button>
+      <button class="tab" data-tab="help">❓ 說明</button>
+    </div>
+    <div class="pane active" id="pane-stage">
+      <div class="simctl">
+        <label>任務 <select id="missionSel"></select></label>
+        <label title="初級組：只看位置，通知後 1 秒內都要在範圍內；一般組：位置＋相機置中＋roll">組別
+          <select id="courseSel"><option value="beginner">初級組</option><option value="general">一般組</option></select></label>
+        <label title="評審什麼時候讀你的姿態：通知那一刻，或 1 秒後回覆那一刻（Web 實際比賽可能是後者）">評審
+          <select id="judgeSel"><option value="instant">通知當下</option><option value="reply">回覆當下（+1 秒）</option></select></label>
+        <label title="微重力模組：會有幾秒鐘的推擠（外擾），方向和時間每次不同"><input type="checkbox" id="chkDist" checked> 外擾</label>
+        <label title="其中一次通知的回覆會晚 3 秒才到"><input type="checkbox" id="chkLate"> 回覆延遲</label>
+        <label>速度 <select id="speedSel"><option value="1">1×</option><option value="2">2×</option><option value="5" selected>5×</option><option value="10">10×</option><option value="30">30×</option><option value="0">最快</option></select></label>
+        <label title="每次執行用不同的亂數（擾動、雜訊）">亂數 <input type="number" id="seedInp" value="1" min="1" max="9999" style="width:4.5em"></label>
+        <label title="鏡頭跟著機器人"><input type="checkbox" id="chkFollow"> 跟隨</label>
+      </div>
+      <div id="stage">
+        <button id="btnFs" class="fsbtn" title="放大舞台到整個畫面">⛶ 放大</button>
+        <div id="miniHud" class="minihud"></div>
+      </div>
+      <div class="hud">
+        <div class="kv"><span>任務計時</span><b id="hTime">0.0 s</b></div>
+        <div class="kv"><span>位置</span><b id="hPos">-</b></div>
+        <div class="kv"><span>速率</span><b id="hSpd">-</b></div>
+        <div class="kv"><span>分數</span><b id="hScore">-</b></div>
+      </div>
+      <div class="lower">
+        <table id="scoreTbl"><thead><tr><th>檢查點</th><th>等級</th><th>距離</th><th>置中</th><th>roll</th><th>回覆時間</th></tr></thead><tbody></tbody></table>
+        <div id="console"></div>
+      </div>
+    </div>
+    <div class="pane" id="pane-code">
+      <div class="codebar">
+        <span>這就是你的積木翻譯成的比賽程式（Python 3，ROS）。上半部是固定的輔助程式，最下面是你的積木。</span>
+        <button id="btnCopy">📋 複製</button>
+        <label><input type="checkbox" id="chkOnlyUser" checked> 只看我的積木部分</label>
+      </div>
+      <pre id="codeView"></pre>
+    </div>
+    <div class="pane" id="pane-data">
+      <div id="dataView"></div>
+    </div>
+    <div class="pane" id="pane-help">
+      <div id="helpView"></div>
+    </div>
+  </section>
+</main>
+<script>
+// 每次打開都先問伺服器「現在是哪一版」（不使用暫存），再用版本號載入所有檔案，
+// 所以老師一更新，大家重新打開就一定是新版。檔案清單也放在 version.json 裡。
+(function () {
+  function go(d) {
+    var q = '?v=' + encodeURIComponent(d.v);
+    window.KIBO_VERSION = d.v;
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/app.css' + q;
+    l.onload = l.onerror = function () { document.body.style.visibility = 'visible'; };
+    document.head.appendChild(l);
+    d.scripts.forEach(function (src) {
+      var e = document.createElement('script'); e.src = src + q; e.async = false;
+      if (/stage3d/.test(src)) e.type = 'module';
+      document.body.appendChild(e);
+    });
+  }
+  var FALLBACK = ["vendor/blockly/blockly_compressed.js", "vendor/blockly/blocks_compressed.js", "vendor/blockly/javascript_compressed.js", "vendor/blockly/python_compressed.js", "vendor/blockly/msg/zh-hant.js", "js/lang-tw.js", "missions/missions.js", "js/layouts.js", "js/kmath.js", "js/sim.js", "js/blocks.js", "js/generators.js", "js/unlock.js", "js/runtime.js", "js/toolbox.js", "js/examples.js", "js/help.js", "js/stage3d.js", "js/app.js", "js/touch.js", "js/contest.js", "js/live.js", "js/update.js", "js/cloud-config.js", "js/cloud.js"];
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
+    .then(function (d) { if (!d.scripts) d.scripts = FALLBACK; go(d); })
+    .catch(function () { go({ v: String(Date.now()), scripts: FALLBACK }); });
+})();
+</script>
+</body>
+</html>

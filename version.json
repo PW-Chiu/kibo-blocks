@@ -1,0 +1,30 @@
+{
+ "v": "20261216045928",
+ "scripts": [
+  "vendor/blockly/blockly_compressed.js",
+  "vendor/blockly/blocks_compressed.js",
+  "vendor/blockly/javascript_compressed.js",
+  "vendor/blockly/python_compressed.js",
+  "vendor/blockly/msg/zh-hant.js",
+  "js/lang-tw.js",
+  "missions/missions.js",
+  "js/layouts.js",
+  "js/kmath.js",
+  "js/sim.js",
+  "js/blocks.js",
+  "js/generators.js",
+  "js/unlock.js",
+  "js/runtime.js",
+  "js/toolbox.js",
+  "js/examples.js",
+  "js/help.js",
+  "js/stage3d.js",
+  "js/app.js",
+  "js/touch.js",
+  "js/contest.js",
+  "js/live.js",
+  "js/update.js",
+  "js/cloud-config.js",
+  "js/cloud.js"
+ ]
+}

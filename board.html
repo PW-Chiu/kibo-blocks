@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head><script>window.KIBO_VERSION = "20261216045928";</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🏁 Kibo 積木 排行榜</title>
+<meta name="robots" content="noindex"><!-- 不要出現在搜尋結果（有學生名字） -->
+<style>
+  :root { --bar: #4c97ff; --bar2: #3373cc; --ink: #1d2433; --muted: #6b7385; --line: #dfe4ee; }
+  body { margin: 0; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; background: #f2f5fb; color: var(--ink); }
+  header { background: linear-gradient(90deg, #3373cc, #4c97ff); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 30px; }
+  .badge { padding: 4px 12px; border-radius: 99px; font-weight: bold; font-size: 15px; }
+  .badge.open { background: #4cbf56; } .badge.closed { background: #ec5959; }
+  .meta { font-size: 15px; opacity: .95; }
+  .join { margin-left: auto; font-size: 17px; background: rgba(255,255,255,.18); padding: 6px 12px; border-radius: 10px; }
+  main { padding: 18px 24px; max-width: 1300px; margin: 0 auto; }
+  table.board { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-size: 22px; }
+  table.board th { font-size: 15px; color: var(--muted); text-align: left; padding: 0 12px; font-weight: normal; }
+  table.board td { background: #fff; padding: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  table.board td:first-child { border-left: 1px solid var(--line); border-radius: 12px 0 0 12px; text-align: center; font-size: 30px; width: 70px; }
+  table.board td:last-child { border-right: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+  table.board tr.top1 td { background: #fff8e1; } table.board tr.top2 td { background: #f5f7fa; } table.board tr.top3 td { background: #fbf1ea; }
+  td.name { font-weight: bold; font-size: 26px; } td.score { font-weight: bold; font-size: 30px; color: var(--bar2); font-variant-numeric: tabular-nums; }
+  td.small { font-size: 15px; color: var(--muted); } .rounds span { display: inline-block; min-width: 58px; font-size: 14px; background: #eef2f8; border-radius: 6px; padding: 2px 6px; margin: 2px; text-align: center; color: var(--ink); }
+  .rounds span.bad { background: #fde8e8; color: #c62828; }
+  tr.flash td { animation: flash 2.5s ease-out; } @keyframes flash { 0% { background: #c8f7c5; } 100% { } }
+  .empty { text-align: center; color: var(--muted); font-size: 22px; padding: 60px; }
+  #admin { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; }
+  #admin summary { font-weight: bold; font-size: 16px; cursor: pointer; color: var(--bar2); }
+  #admin .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0; }
+  #admin input, #admin select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+  button { font: inherit; font-weight: bold; border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; background: #eef2f8; color: var(--bar2); }
+  button.go { background: #4cbf56; color: #fff; } button.stop { background: #ec5959; color: #fff; } button.main { background: var(--bar); color: #fff; }
+  .rl { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .act button { padding: 3px 8px; font-size: 13px; }
+  #msg { color: #2e7d32; font-weight: bold; }
+  button.login { margin-left: auto; background: #fff; color: var(--bar2); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">🏁 Kibo 積木 飛行比賽</h1>
+  <span id="status" class="badge"></span>
+  <span id="meta" class="meta"></span>
+  <span id="join" class="join"></span>
+</header>
+<main>
+  <details id="admin" hidden>
+    <summary>⚙️ 老師設定（只有老師看得到）</summary>
+    <div class="row">
+      <label>比賽名稱 <input id="aTitle" size="22"></label>
+      <label>組別 <select id="aCourse"><option value="beginner">初級組</option><option value="general">一般組</option></select></label>
+      <label><input type="checkbox" id="aDist"> 外擾</label>
+      <label><input type="checkbox" id="aShowLayouts"> 學生看得到佈局</label>
+      <label><input type="checkbox" id="aShowBoard"> 學生看得到排行榜</label>
+    </div>
+    <div><b>題目（每一局 = 一個佈局 + 一個亂數，成績取平均）</b></div>
+    <div id="aRounds"></div>
+    <div class="row">
+      <button id="aAdd">＋ 加一局</button>
+      <label>🎲 隨機出 <input id="aN" type="number" min="1" max="10" value="3" style="width:3.5em"> 局 <button id="aRand">出題</button></label>
+      <button id="aSave" class="main">💾 儲存題目</button>
+      <span id="msg"></span>
+    </div>
+    <div class="row">
+      <button id="aOpen" class="go">▶ 開始收件</button>
+      <button id="aClose" class="stop">⏸ 停止收件</button>
+      <button id="aRescore" title="換題目以後，用新題目把每個人最後一次送出的程式重新跑分">🔁 用新題目重算大家</button>
+      <button id="aReset">🗑 清空排行榜</button>
+    </div>
+  </details>
+  <table class="board">
+    <thead><tr><th>名次</th><th>名字</th><th>平均分數</th><th>平均用時</th><th>每一局</th><th>送出次數</th><th class="act" hidden></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty" class="empty" hidden></div>
+</main>
+<script src="missions/missions.js?v=20261216045928"></script>
+<script src="js/layouts.js?v=20261216045928"></script>
+<script src="js/cloud-config.js?v=20261216045928"></script>
+<script src="js/judge-host.js?v=20261216045928"></script>
+<script src="js/board.js?v=20261216045928"></script>
+</body>
+</html>

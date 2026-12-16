@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head><script>window.KIBO_VERSION = "20261216045928";</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>👀 看學生畫面 — Kibo 積木</title>
+<meta name="robots" content="noindex"><!-- 不要出現在搜尋結果（有學生名字） -->
+<style>
+  :root { --bar: #4c97ff; --bar2: #3373cc; --ink: #1d2433; --muted: #6b7385; --line: #dfe4ee; }
+  html, body { margin: 0; height: 100%; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: #f2f5fb; }
+  body { display: flex; flex-direction: column; }
+  header { background: linear-gradient(90deg, #3373cc, #4c97ff); color: #fff; padding: 10px 18px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; } header a { color: #fff; margin-left: auto; font-weight: bold; }
+  #stats { font-size: 15px; }
+  .wrap { flex: 1; display: flex; min-height: 0; }
+  aside { width: 290px; overflow: auto; background: #fff; border-right: 1px solid var(--line); padding: 10px; font-size: 14px; }
+  aside h3 { margin: 6px 0; font-size: 15px; color: var(--bar2); }
+  .stu { padding: 8px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; cursor: pointer; }
+  .stu:hover { background: #f4f7fd; } .stu.sel { border-color: var(--bar); background: #eaf2ff; }
+  .stu b { font-size: 16px; } .stu .s { color: var(--muted); font-size: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #bbb; margin-right: 6px; } .dot.on { background: #4cbf56; } .dot.away { background: #e53935; } .dot.side { background: #ffb400; } .sidet { color: #b26a00; }
+  .stu .x { float: right; padding: 0 7px; color: #8a93a6; }
+  .stu .sidet { font-size: inherit; }
+  .awayt, .stu .awayt { color: #d32f2f; font-size: inherit; }
+  .run { color: #fff; background: #4cbf56; border-radius: 6px; padding: 0 6px; font-size: 12px; margin-left: 4px; }
+  #visits { font-size: 12px; color: var(--muted); } #visits div { padding: 2px 0; border-bottom: 1px dashed var(--line); }
+  section { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #vhead { padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  #vhead h2 { margin: 0; font-size: 20px; }
+  button { font: inherit; font-weight: bold; border: none; border-radius: 8px; padding: 5px 10px; cursor: pointer; background: #eef2f8; color: var(--bar2); }
+  .view { flex: 1; display: flex; min-height: 0; }
+  #ws { flex: 1; min-width: 0; }
+  .right { width: 360px; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fff; }
+  #map { width: 100%; height: 300px; border-bottom: 1px solid var(--line); }
+  #log { flex: 1; overflow: auto; font: 12px/1.5 Consolas, "Microsoft JhengHei", monospace; padding: 6px 8px; white-space: pre-wrap; }
+  .empty { margin: auto; color: var(--muted); font-size: 20px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>👀 看學生畫面</h1>
+  <span id="stats"></span>
+  <a id="boardLink" href="board.html" target="_blank">🏁 排行榜</a>
+</header>
+<div class="wrap">
+  <aside>
+    <h3>學生（綠 = 在畫面上，黃 = 在用別的視窗，紅 = 離開畫面，灰 = 離線）</h3>
+    <div id="list"></div>
+    <h3>最近開啟紀錄</h3>
+    <div id="visits"></div>
+  </aside>
+  <section>
+    <div id="vhead"><span class="empty" style="font-size:15px">← 點左邊的學生，就會看到他現在的積木和執行狀況</span></div>
+    <div class="view">
+      <div id="ws"></div>
+      <div class="right">
+        <canvas id="map" width="720" height="600"></canvas>
+        <div id="log"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="vendor/blockly/blockly_compressed.js?v=20261216045928"></script>
+<script src="vendor/blockly/blocks_compressed.js?v=20261216045928"></script>
+<script src="vendor/blockly/msg/zh-hant.js?v=20261216045928"></script>
+<script src="js/lang-tw.js?v=20261216045928"></script>
+<script src="missions/missions.js?v=20261216045928"></script>
+<script src="js/layouts.js?v=20261216045928"></script>
+<script src="js/kmath.js?v=20261216045928"></script>
+<script src="js/blocks.js?v=20261216045928"></script>
+<script src="js/cloud-config.js?v=20261216045928"></script>
+<script src="js/teacher.js?v=20261216045928"></script>
+</body>
+</html>
