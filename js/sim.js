@@ -48,6 +48,25 @@
     return { te, at: (t) => (t <= 0 ? [0, 0] : t < t1 ? [a * t * t / 2, a * t] : t < t2 ? [v * (t - t1 / 2), v] : t < te ? [r - a * (te - t) ** 2 / 2, a * (te - t)] : [r, 0]) };
   }
 
+  // 內建控制器從 (p0, q0) 飛到 (p1, q1) 要幾秒（算法和 _moveKinematic 一樣，只是不用真的飛）
+  const VMAX = 0.2, WMAX = 0.436332312998582;
+  // 加速→等速→減速的最後，從「還剩 e」到停下來要多久
+  function tail(r, v, a, e) {
+    const x = bangBang(r, v, a), vm = Math.min(v, Math.sqrt(r * a)), s1 = vm * vm / a / 2;
+    if (r <= e) return x.te;
+    if (e <= s1) return Math.sqrt(2 * e / a);
+    if (e <= r - s1) return vm / a + (e - s1) / vm;
+    return x.te - Math.sqrt(2 * (r - e) / a);
+  }
+  function flightTime(p0, q0, p1, q1) {
+    const e = K.v_sub(p1, p0), d = K.v_len(e), dir = d > 1e-9 ? K.v_scale(e, 1 / d) : [1, 0, 0], a = effMax(K.world_to_body(dir, q0), 0) / MASS;
+    const qe = K.q_mul(K.q_inv(q0), q1), sn = Math.hypot(qe[0], qe[1], qe[2]), th = 2 * Math.atan2(sn, Math.abs(qe[3])), sg = qe[3] < 0 ? -1 : 1;
+    const ar = effMax(sn > 1e-9 ? [qe[0] * sg / sn, qe[1] * sg / sn, qe[2] * sg / sn] : [1, 0, 0], 3) / 0.0136;
+    const tx = bangBang(d, VMAX, a).te, tr = bangBang(th, WMAX, ar).te;
+    const near = th < 0.5 ? tx - tail(d, VMAX, a, 0.1) : tx + tr - tail(th, WMAX, ar, 0.5); // 這時開始算「維持 3 秒」
+    return Math.max(tx + tr, near + 3);
+  }
+
   function makeRng(seed) {
     let a = seed >>> 0;
     const r = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -97,7 +116,7 @@
     // 先沿著「直線」移動：加速 → 最快 0.2 m/s → 減速，剛好停在目標；停好之後才轉動。
     // 離目標 0.1 m、0.5 rad 以內要維持 3 秒才算到達。這裡讓它完全照規劃走（不受外擾影響）。
     _moveKinematic(dt) {
-      const g = this.moveGoal, VMAX = 0.2, WMAX = 0.436332312998582;
+      const g = this.moveGoal;
       if (!g.phase) {
         g.p0 = this.p.slice(); g.q0 = this.q.slice();
         const e = K.v_sub(g.pos, this.p); g.d = K.v_len(e); g.dir = g.d > 1e-9 ? K.v_scale(e, 1 / g.d) : [1, 0, 0];
@@ -235,5 +254,5 @@
       return { T, pts, goal, factor, total: (pts + goal) * factor, finished: this.finishT != null };
     }
   }
-  window.KiboSim = { World, alloc, MASS, I_B, FM };
+  window.KiboSim = { flightTime, World, alloc, MASS, I_B, FM };
 })();

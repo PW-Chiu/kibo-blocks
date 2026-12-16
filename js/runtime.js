@@ -165,6 +165,12 @@
           throw new Error('「從 □ 到 □」的兩格都要填：檢查點的 ID、目前位置、或座標 [x, y, z]');
         },
         leg_distance(a, b) { return K.v_dist(this.point_of(a), this.point_of(b)); },
+        // 內建控制器的飛行時間：停下來的位置用檢查點的姿態；目前位置、座標沒有姿態，就用現在的姿態
+        leg_time_ctl(a, b) {
+          const pose = (p) => { const c = Array.isArray(p) ? null : p && p.position ? p : this.checkpoint_by_id(p); return c && c.attitude ? c.attitude.quaternion : null; };
+          const pa = this.point_of(a), pb = this.point_of(b), qa = pose(a) || nav().orientation;
+          return window.KiboSim.flightTime(pa, qa, pb, pose(b) || qa);
+        },
         leg_time(a, b) { return 2 * Math.sqrt(this.leg_distance(a, b) / 0.012) + 3; },
         checkpoint_at(n) {
           const c = cps()[Math.trunc(Number(n)) - 1];

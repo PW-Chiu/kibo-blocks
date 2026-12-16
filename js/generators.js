@@ -138,9 +138,41 @@
   const pyLeg = (g) => {
     const P = g.provideFunction_('point_of', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(p):', "    return api.find_checkpoint(p)['position'] if isinstance(p, (int, float)) else p"]);
     const D = g.provideFunction_('leg_distance', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):', '    return v_dist(' + P + '(a), ' + P + '(b))']);
-    return { D, T: () => g.provideFunction_('leg_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):', '    return 2 * math.sqrt(' + D + '(a, b) / 0.012) + 3']) };
+    // 內建控制器的飛行時間（速度規劃照官方 ctl_only：加速 → 最快 0.2 m/s → 減速，停好再轉，維持 3 秒才算到）
+    const C = () => {
+      g.definitions_.import_math = 'import math';
+      return g.provideFunction_('ctl_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):',
+        '    W = [[0,0,0,0,0,1],[0,1,0,1,0,0],[0,1,1,0,1,0],[0,0,1,1,1,1],[1,0,1,1,0,0],[1,0,0,0,1,0],[1,1,0,1,1,1],[1,1,1,0,0,1]]',
+        '    G = [0.3315, 0.6027, 0.4911, 19.8198, 13.1935, 7.3257]',
+        '    def power(u, k):  # 這個方向最多能出多少力（k=0）或扭力（k=3）',
+        '        f = [sum(abs(u[i]) * G[i + k] for i in range(3) if (u[i] > 0) == (r[i + k] == 1)) for r in W]',
+        '        return 0.4 * 0.06 / (max(f) - min(f))',
+        '    def total(r, v, a):  # 加速 → 等速 → 減速，總共幾秒',
+        '        return v / a + r / v if r > v * v / a else 2 * math.sqrt(r / a)',
+        '    def tail(r, v, a, e):  # 最後剩下 e 的時候，還要幾秒才停',
+        '        vm = min(v, math.sqrt(r * a)); s = vm * vm / a / 2',
+        '        if r <= e: return total(r, v, a)',
+        '        if e <= s: return math.sqrt(2 * e / a)',
+        '        if e <= r - s: return vm / a + (e - s) / vm',
+        '        return total(r, v, a) - math.sqrt(2 * (r - e) / a)',
+        '    def pose(p):',
+        "        return list(api.find_checkpoint(p)['attitude']['quaternion']) if isinstance(p, (int, float)) else None",
+        '    pa, pb = ' + P + '(a), ' + P + '(b)',
+        '    qa = pose(a) or list(api.orientation()); qb = pose(b) or qa',
+        '    e = [pb[i] - pa[i] for i in range(3)]; d = math.sqrt(sum(x * x for x in e))',
+        '    acc = power(world_to_body([x / d for x in e] if d > 1e-9 else [1, 0, 0], qa), 0) / 3.216',
+        '    q = q_mul(q_inv(qa), qb); sn = math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2); sg = -1 if q[3] < 0 else 1',
+        '    th = 2 * math.atan2(sn, abs(q[3]))',
+        '    ar = power([x * sg / sn for x in q[:3]] if sn > 1e-9 else [1, 0, 0], 3) / 0.0136',
+        '    V, R = 0.2, 0.436332312998582',
+        '    tx, tr = total(d, V, acc), total(th, R, ar)',
+        '    near = tx - tail(d, V, acc, 0.1) if th < 0.5 else tx + tr - tail(th, R, ar, 0.5)',
+        '    return max(tx + tr, near + 3)']);
+    };
+    return { D, C, T: () => g.provideFunction_('leg_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):', '    return 2 * math.sqrt(' + D + '(a, b) / 0.012) + 3']) };
   };
-  both('kibo_leg_dist', (b, g, u) => call('api.leg_distance(' + u.v('A') + ', ' + u.v('B') + ')'), (b, g, u) => pcall(pyLeg(g).D + '(' + u.v('A') + ', ' + u.v('B') + ')'));
+  both('kibo_leg_dist', (b, g, u) => call('api.' + (u.f('OP') === 'time' ? 'leg_time_ctl(' : 'leg_distance(') + u.v('A') + ', ' + u.v('B') + ')'),
+    (b, g, u) => { const L = pyLeg(g); return pcall((u.f('OP') === 'time' ? L.C() : L.D) + '(' + u.v('A') + ', ' + u.v('B') + ')'); });
   both('kibo_leg_time', (b, g, u) => call('api.leg_time(' + u.v('A') + ', ' + u.v('B') + ')'), (b, g, u) => {
     g.definitions_.import_math = 'import math'; return pcall(pyLeg(g).T() + '(' + u.v('A') + ', ' + u.v('B') + ')');
   });
