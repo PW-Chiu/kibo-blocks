@@ -3,14 +3,14 @@
 //   - 點一下積木 → 和平常一樣（改數字、開下拉選單、選取）
 //   - 已經選中（有黃框）的積木 → 按下去就直接能拖
 //   - 按住沒選中的積木不動約 0.3 秒 → 選中它（亮起黃框），接著就能拖動
-//   - 按住選中的積木一秒以上、沒移動就放開 → 跳出選單（複製、刪除…）
-//   - 兩指縮放 → 照原本的方式
+//   - 繼續按住不動（總共約半秒）→ 跳出選單（複製、刪除…）；這時手指一移動，選單就收起來、改成拖動
+//   - 兩指靠攏縮小、分開放大，兩指一起移動可以搬畫面；手指按在積木上也可以
 // 滑鼠操作完全不受影響。
 (function () {
   const ws = window.KiboWS;
   if (!ws) return;
   const svg = ws.getParentSvg();
-  const HOLD_MS = 320, MOVE_PX = 12, MENU_MS = 900;
+  const HOLD_MS = 320, MOVE_PX = 12, MENU_MS = 500, MENU_AFTER_HOLD_MS = 200;
   const area = ws.getInjectionDiv();
   let press = null;   // 目前這根手指的狀態
   let passing = false; // 正在把事件交還給 Blockly
@@ -33,20 +33,63 @@
   let held = null; // 交給 Blockly 的那根手指：{ id, x, y, t, moved, menu }
   const onBlocks = (t) => !!(t && t.closest && area.contains(t) && (t.closest('.blocklyDraggable') || t.classList.contains('blocklyMainBackground')));
   // Blockly 按住 0.75 秒會跳選單並取消拖曳，積木就拉不動了 → 關掉那個計時，改成「放開時」才跳選單
-  function handOver(e, menu) {
-    held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), moved: false, menu };
+  function handOver(e, menu, hold) {
+    const h = held = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, hold, shown: false };
     Blockly.Touch.longStop();
+    if (menu) h.timer = setTimeout(() => {
+      const b = Blockly.common.getSelected();
+      if (held !== h || h.moved || ws.isDragging() || !b || !b.showContextMenu) return;
+      h.shown = true;
+      // 選單開在手指旁邊，放開時才不會誤按到
+      b.showContextMenu(new PointerEvent('pointerdown', { clientX: h.x + 24, clientY: h.y + 12 }));
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, hold ? MENU_AFTER_HOLD_MS : MENU_MS);
     // 拖曳時 Blockly 會搬動或藏起手指底下的積木，iPad 會因此收不到後面的移動 → 改由整個工作區接收
     try { area.setPointerCapture(e.pointerId); } catch (_) {}
   }
   // 上一次觸控沒有正常結束（漏掉「放開」）→ 清乾淨，不然之後怎麼按都沒反應
   function resetStale() {
-    cancelPress(); held = null;
+    cancelPress(); if (held) clearTimeout(held.timer); held = null;
     const sel = Blockly.common.getSelected();
     ws.cancelCurrentGesture();
     Blockly.Touch.clearTouchIdentifier();
     if (sel && !(sel.isDisposed && sel.isDisposed()) && Blockly.common.getSelected() !== sel) Blockly.common.setSelected(sel);
   }
+
+  // ---- 兩指縮放：靠攏縮小、分開放大，兩指中間的位置不會跑掉 ----
+  const fingers = new Map(); // 按在積木區的手指
+  let pinch = null;
+  const inWs = (t) => !!(t && t.closest && svg.contains(t) && !t.closest('.blocklyFlyout, .blocklyTrash, .blocklyZoom'));
+  const span = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  const ctm = () => ws.getCanvas().getScreenCTM(); // 工作區座標 → 螢幕座標：x × a + e、y × d + f
+  window.addEventListener('pointerdown', (e) => {
+    if (passing || e.pointerType !== 'touch') return;
+    if (e.isPrimary) { fingers.clear(); pinch = null; }
+    if (!inWs(e.target)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size < 2) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const g = ws.getGesture(null), dragger = g && g.getCurrentDragger();
+    if (fingers.size > 2 || (dragger && dragger === g.dragger)) { fingers.delete(e.pointerId); return; } // 正在拖積木：第二根手指不理它
+    resetStale(); Blockly.hideChaff();
+    const s = span(), m = ctm();
+    pinch = { d: s.d, scale: ws.scale, x: (s.x - m.e) / m.a, y: (s.y - m.f) / m.d };
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    const f = !passing && fingers.get(e.pointerId); if (!f) return;
+    f.x = e.clientX; f.y = e.clientY;
+    if (!pinch) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const s = span();
+    ws.setScale(pinch.scale * s.d / pinch.d);
+    const m = ctm();
+    ws.scroll(ws.scrollX + s.x - (pinch.x * m.a + m.e), ws.scrollY + s.y - (pinch.y * m.d + m.f));
+  }, { capture: true, passive: false });
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => {
+    if (passing || !fingers.delete(e.pointerId)) return;
+    if (pinch) { e.stopImmediatePropagation(); fingers.clear(); pinch = null; }
+  }, true);
+
   window.addEventListener('pointerdown', (e) => {
     if (passing || e.pointerType === 'mouse' || !area.contains(e.target)) return;
     if (!e.isPrimary) return; // isPrimary = 螢幕上沒有別根手指
@@ -67,16 +110,18 @@
     setTimeout(() => { if (!press && ws.getGesture(null) && !held && e.isPrimary) handOver(ev, !!b); }, 0);
   }, true);
   window.addEventListener('pointermove', (e) => {
-    if (held && e.pointerId === held.id && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 5) held.moved = true;
+    if (passing || !held || e.pointerId !== held.id || held.moved) return;
+    const d = Math.hypot(e.clientX - held.x, e.clientY - held.y);
+    if (held.shown && d <= MOVE_PX) { e.stopPropagation(); return; } // 選單開著時，手指微微晃動不算
+    if (d <= 5) return;
+    held.moved = true;
+    if (held.shown) { const b = Blockly.common.getSelected(); Blockly.ContextMenu.hide(); if (b && Blockly.common.getSelected() !== b) Blockly.common.setSelected(b); }
   }, true);
   window.addEventListener('pointerup', (e) => {
     if (passing || !held || e.pointerId !== held.id) return;
     const h = held; held = null;
-    const g = ws.getGesture(null);
-    if (h.menu && !h.moved && Date.now() - h.t >= MENU_MS && g && !g.isDragging()) {
-      e.stopPropagation(); e.preventDefault();
-      g.handleRightClick(e);
-    } else if (h.hold && !h.moved) { // 只是按住選中就放開：維持選中就好，不要跳出數字鍵盤
+    clearTimeout(h.timer);
+    if ((h.hold || h.shown) && !h.moved) { // 只是按住選中或叫出選單：不要當成點擊，不然會跳出數字鍵盤
       e.stopPropagation(); e.preventDefault();
       ws.cancelCurrentGesture();
     }
@@ -101,8 +146,7 @@
       if (navigator.vibrate) navigator.vibrate(15);
       replay('pointerdown', p.target, p.x, p.y, p.id);
       press = null;
-      handOver({ pointerId: p.id, clientX: p.x, clientY: p.y }, true);
-      held.hold = true;
+      handOver({ pointerId: p.id, clientX: p.x, clientY: p.y }, true, true);
     }, HOLD_MS);
     press = p;
   }, true);
@@ -127,41 +171,12 @@
   }
   window.addEventListener('pointerup', end, true);
   window.addEventListener('pointercancel', end, true);
-  // ---- 點選積木後，旁邊出現「複製」按鈕（平板沒有 Ctrl+C、也沒有右鍵） ----
-  const host = document.getElementById('blocklyDiv'), btn = document.createElement('button');
-  btn.id = 'dupBtn'; btn.hidden = true; btn.textContent = '📋 複製'; btn.title = '複製這塊積木';
-  host.appendChild(btn);
-  let touching = false, fingerDown = false, queued = false;
-  function placeBtn() {
-    queued = false;
-    const b = touching && !fingerDown && !ws.isDragging() && !Blockly.WidgetDiv.isVisible() && !Blockly.DropDownDiv.isVisible() && Blockly.common.getSelected();
-    if (!b || b.workspace !== ws || b.type === 'kibo_on_start' || !b.getRootBlock || b.isShadow() || !b.isDeletable() || !b.isMovable() || !b.isDuplicatable()) { btn.hidden = true; return; }
-    const h = host.getBoundingClientRect(), r = b.pathObject.svgPath.getBoundingClientRect();
-    const tb = ws.getToolbox(), left = (tb ? tb.getWidth() : 0) + 6;
-    if (r.bottom < h.top || r.top > h.bottom || r.right < h.left + left || r.left > h.right) { btn.hidden = true; return; } // 積木不在畫面上
-    btn.hidden = false;
-    const w = btn.offsetWidth, ht = btn.offsetHeight;
-    // 放在積木右邊；放不下就放上面，再不行就貼著邊
-    let x = r.right - h.left + 10, y = r.top - h.top;
-    if (x + w > h.width - 6) { x = r.right - h.left - w; y = r.top - h.top - ht - 10; }
-    btn.style.left = Math.max(left, Math.min(x, h.width - w - 6)) + 'px';
-    btn.style.top = Math.max(6, Math.min(y, h.height - ht - 6)) + 'px';
-    btn._id = b.id;
-  }
-  const refreshBtn = () => { if (!queued) { queued = true; setTimeout(placeBtn, 30); } };
-  window.addEventListener('pointerdown', (e) => {
-    if (passing || btn.contains(e.target)) return;
-    touching = e.pointerType !== 'mouse'; fingerDown = true; btn.hidden = true;
-  }, true);
-  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { fingerDown = false; setTimeout(refreshBtn, 50); }, true);
-  ws.addChangeListener(refreshBtn);
-  btn.addEventListener('pointerdown', (e) => e.preventDefault()); // 不要搶走選取
-  btn.onclick = () => {
-    const b = ws.getBlockById(btn._id), data = b && b.toCopyData(); if (!data) return;
-    Blockly.Events.setGroup(true);
-    const c = Blockly.clipboard.paste(data, ws);
-    Blockly.Events.setGroup(false);
-    if (c) { Blockly.common.setSelected(c); c.bringToFront(); } // 選中新的那塊、放到最上層，直接就能拖走
-    refreshBtn();
+
+  // 選單的「複製」：複製完選中新的那塊，直接就能拖走（原本會留在舊的那塊）
+  const dup = Blockly.ContextMenuRegistry.registry.getItem('blockDuplicate');
+  if (dup) dup.callback = (scope) => {
+    const data = scope.block && scope.block.toCopyData(); if (!data) return;
+    const c = Blockly.clipboard.paste(data, scope.block.workspace);
+    if (c) setTimeout(() => { if (!c.isDisposed()) { Blockly.common.setSelected(c); c.bringToFront(); } }, 0);
   };
 })();
