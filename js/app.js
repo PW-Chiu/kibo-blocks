@@ -148,8 +148,24 @@
   const mSel = $('missionSel');
   // 🎲 隨機佈局：每次按執行都換一張新地圖（1～11 號抽 7 個 + 終點 12 號）
   let curKey = null;
-  { const o = document.createElement('option'); o.value = 'RND'; o.textContent = '🎲 隨機佈局（12 點抽 8 點，每次執行都換）'; mSel.appendChild(o); }
-  const pickKey = (fresh) => { if (mSel.value !== 'RND') curKey = mSel.value; else if (fresh || !curKey || !/^R/.test(curKey)) curKey = window.kiboRandomKey(); return curKey; };
+  { const o = document.createElement('option'); o.value = 'RND'; o.textContent = '🎲 隨機佈局（12 點抽 8 點）'; mSel.appendChild(o); }
+  // 「固定檢查點」：勾選後隨機佈局不再換，重新整理網頁也還是同一組（比賽佈局本來就是固定的）
+  const FIX = 'kibo-fix-layout', chkFix = $('chkFix');
+  let rndKey = null, fixed = false;
+  try { const k = localStorage.getItem(FIX); if (/^R\d+$/.test(k || '') && window.kiboMission(k)) { rndKey = k; fixed = true; } } catch (_) {}
+  const pickKey = (fresh) => {
+    const rnd = mSel.value === 'RND';
+    if (!rnd) curKey = mSel.value;
+    else { if (!rndKey || (fresh && !fixed)) rndKey = window.kiboRandomKey(); curKey = rndKey; }
+    chkFix.checked = !rnd || fixed; chkFix.disabled = !rnd;
+    $('fixKey').textContent = rnd && fixed ? '（' + rndKey + '）' : '';
+    return curKey;
+  };
+  chkFix.onchange = () => {
+    fixed = chkFix.checked;
+    try { if (fixed) localStorage.setItem(FIX, rndKey); else localStorage.removeItem(FIX); } catch (_) {}
+    pickKey(false);
+  };
   const keyLabel = () => (/^R/.test(curKey) ? '隨機佈局 ' + curKey : mSel.options[mSel.selectedIndex].text);
   const keys = Object.keys(window.KIBO_MISSIONS).sort((a, b) => (a[0] === b[0] ? a.localeCompare(b) : a[0] === 'W' ? -1 : 1));
   for (const k of keys) {

@@ -62,6 +62,7 @@
     <div class="pane active" id="pane-stage">
       <div class="simctl">
         <label>任務 <select id="missionSel"></select></label>
+        <label title="勾選：每次執行都用同一組檢查點，方便比較程式改得好不好。不勾：隨機佈局每次執行都換"><input type="checkbox" id="chkFix"> 固定檢查點<span id="fixKey"></span></label>
         <label title="初級組：只看位置，通知後 1 秒內都要在範圍內；一般組：位置＋相機置中＋roll">組別
           <select id="courseSel"><option value="beginner">初級組</option><option value="general">一般組</option></select></label>
         <label title="評審什麼時候讀你的姿態：通知那一刻，或 1 秒後回覆那一刻（Web 實際比賽可能是後者）">評審
