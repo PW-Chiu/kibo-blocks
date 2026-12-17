@@ -373,7 +373,7 @@
       } catch (e) {
         if (e && e.stopRun) return { ok: true, stopped: true };
         // 瀏覽器自己的英文錯誤換成看得懂的話
-        if (e instanceof RangeError) { console.warn(e); e = new Error(/string length/.test(e.message) ? LONG : /call stack/.test(e.message) ? '清單或字典裡面包著自己，一直算不完' : '數字太大或太小，超過可以算的範圍'); }
+        if (e instanceof RangeError) { console.warn(e); e = new Error(/string length/.test(e.message) ? LONG : /call stack/.test(e.message) ? '積木疊太多層，或清單、字典裡面包著自己，算不完' : '數字太大或太小，超過可以算的範圍'); }
         else if (!e || (e.constructor !== Error)) { console.warn(e); e = new Error('有一格是空的，或放了不對的東西。請看打叉叉的那塊積木'); }
         return { ok: false, error: e, blockId: this.cur };
       }
