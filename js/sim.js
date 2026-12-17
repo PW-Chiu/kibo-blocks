@@ -157,6 +157,7 @@
       for (let i = 0; i < 3; i++) { this.v[i] += a[i] * dt; this.p[i] += this.v[i] * dt; }
       const Iw = this.w.map((x, i) => x * I_B[i]), gyro = K.v_cross(this.w, Iw);
       for (let i = 0; i < 3; i++) this.w[i] += (al.T[i] - gyro[i]) / I_B[i] * dt;
+      const wl = K.v_len(this.w); if (wl > 10) this.w = K.v_scale(this.w, 10 / wl); // 一直加扭力會越轉越快，算到後來會壞掉，這裡設上限（每秒約 1.6 圈）
       const dq = K.q_mul(this.q, [this.w[0] * dt / 2, this.w[1] * dt / 2, this.w[2] * dt / 2, 1]);
       this.q = K.q_norm(dq);
       this.t += dt;

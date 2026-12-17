@@ -16,14 +16,25 @@
     trashcan: true, move: { scrollbars: true, drag: true, wheel: true }, sounds: true,
   });
   window.KiboWS = ws;
+  // 變數刪掉又重建同名的，再按復原時 Blockly 會出錯：略過那一步就好
+  const undo0 = ws.undo.bind(ws); ws.undo = (redo) => { try { undo0(redo); } catch (e) { console.warn('復原略過一步', e); } };
   let errMark = null; // 出錯的積木（叉叉）
   window.KiboApp = { get world() { return world; }, get running() { return !!runner; } };
 
+  // 先在看不見的地方試載一次：檔案壞掉的話就不要動到目前的積木
+  function checkState(state) {
+    if (!state || typeof state !== 'object' || !state.blocks || !Array.isArray(state.blocks.blocks)) throw new Error('這不是 Kibo 積木的存檔（或檔案壞掉了）');
+    const t = new Blockly.Workspace();
+    try { Blockly.serialization.workspaces.load(JSON.parse(JSON.stringify(state)), t); window.KiboGen.genJS(t); }
+    catch (e) { console.warn(e); throw new Error('檔案裡有不認識的積木，或檔案壞掉了'); } finally { t.dispose(); }
+  }
   function loadState(state) {
+    checkState(state);
     Blockly.Events.disable();
     clearErrMark();
     try { ws.clear(); Blockly.serialization.workspaces.load(state, ws); } finally { Blockly.Events.enable(); }
     ensureHat(); refreshCode();
+    ws.clearUndo(); setTimeout(() => ws.clearUndo(), 0); // 復原（Ctrl+Z）不要跑回上一個檔案的積木
   }
   // 把畫面移到最左上角的積木（開始積木）
   function viewTopLeft() {
@@ -80,7 +91,9 @@
   $('btnOpen').onclick = () => $('fileOpen').click();
   $('fileOpen').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { loadState(JSON.parse(await f.text())); projName = cleanName(f.name.replace(/ ?\(\d+\)(?=\.json$)/i, '')) || projName; logLine('sys', '已開啟 ' + f.name); } catch (err) { alert('無法開啟這個檔案：' + err.message); }
+    try {
+      let data; try { data = JSON.parse(await f.text()); } catch (_) { throw new Error('這不是 Kibo 積木的存檔（或檔案壞掉了）'); }
+      loadState(data); projName = cleanName(f.name.replace(/ ?\(\d+\)(?=\.json$)/i, '')) || projName; logLine('sys', '已開啟 ' + f.name); } catch (err) { alert('無法開啟「' + f.name + '」：' + err.message + '\n目前的積木沒有被改動。'); }
     e.target.value = '';
   };
   $('btnPy').onclick = () => download('user_template.py', fullPython(), 'text/x-python');
@@ -344,8 +357,9 @@
   $('btnRun').onclick = async () => {
     if (runner) return;
     clearErrMark();
+    if (ws.isDragging()) return; // 積木還拿在手上
     setSide(true);
-    const { code, hats } = window.KiboGen.genJS(ws);
+    let code, hats; try { ({ code, hats } = window.KiboGen.genJS(ws)); } catch (e) { console.error(e); alert('這些積木沒辦法變成程式，請檢查有沒有怪怪的積木。'); return; }
     if (!hats) { alert('找不到「🚩 當 程式開始執行 時」積木，請從「事件」拖一個出來。'); return; }
     if (hats > 1) logLine('warn', '工作區有 ' + hats + ' 個開始積木，只會執行第一個。');
     con.innerHTML = ''; pBuf.length = 0; pOut.innerHTML = '';
@@ -359,6 +373,7 @@
       highlight: (id) => { try { ws.highlightBlock(id); } catch (_) {} },
     });
     runner.setSpeed(Number($('speedSel').value));
+    const w0 = world; // 記住這一次的世界：馬上又按執行時，才不會拿錯
     // 3D 視線：最近一次通知或最接近的檢查點
     const origNotify = world.notify.bind(world);
     world.notify = (cid, cb) => { focusCp = world.cps[cid] || null; return origNotify(cid, cb); };
@@ -376,6 +391,7 @@
       }, 400);
     }
     setTimeout(() => {
+      if (world !== w0) return; // 已經開始下一次了
       const sc = world.score();
       if (!res.ok) { printLine('err', '❌ 程式錯誤：' + (res.error && res.error.message ? res.error.message : res.error), world.t); logLine('err', '❌ 程式錯誤：' + (res.error && res.error.message ? res.error.message : res.error), world.t); console.error(res.error); }
       else if (res.stopped) logLine('warn', '⏹ 已停止', world.t);

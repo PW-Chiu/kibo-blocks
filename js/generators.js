@@ -5,7 +5,7 @@
   // 讓中文變數名保持可讀（Python 3 與 JavaScript 都允許 Unicode 識別字），不要變成 _E7_9B_AE…
   Blockly.Names.prototype.safeName = function (name) {
     if (!name) return 'unnamed';
-    name = name.replace(/[^\p{L}\p{N}_]/gu, '_');
+    name = name.normalize('NFKC').replace(/[^\p{L}\p{N}_]/gu, '_'); // Python 會把全形 ｘ 當成 x，這裡先統一
     if (/^\p{N}/u.test(name)) name = 'my_' + name;
     return name;
   };
@@ -77,14 +77,14 @@
   both('kibo_id_info', (b, g, u) => ['api.checkpoint_by_id(' + u.v('ID', '0') + ')' + CP_PATH[u.f('PROP')], JO.MEMBER],
     (b, g, u) => ['api.find_checkpoint(' + u.v('ID', '0') + ')' + CP_PATH[u.f('PROP')], PO.MEMBER]);
   // ---------------- Python 基本功能 ----------------
-  const pm = (b, g, name, d) => g.valueToCode(b, name, PO.MEMBER) || d;       // 後面要接 [ ] 或 .方法
+  const pm = (b, g, name, d) => (g.valueToCode(b, name, PO.MEMBER) || d).replace(/^\d+$/, '($&)');       // 後面要接 [ ] 或 .方法
   const pIdx = (n) => (/^\d+$/.test(n) && +n > 0 ? String(+n - 1) : 'int(' + n + ') - 1'); // 第 n 項 → Python 從 0 開始
   const jfn = (name, args) => (b, g, u) => call('api.' + name + '(' + args.map(([a, d]) => u.v(a, d)).join(', ') + ')');
   const L = ['LIST', '[]'];
   both('kibo_in', jfn('contains', [['X'], ['C', '[]']]), (b, g) => [(g.valueToCode(b, 'X', PO.RELATIONAL) || 'None') + ' in ' + (g.valueToCode(b, 'C', PO.RELATIONAL) || '[]'), PO.RELATIONAL]);
   both('kibo_idiv', jfn('idiv', [['A', '0'], ['B', '1']]), (b, g) => ['int(' + (g.valueToCode(b, 'A', PO.MULTIPLICATIVE) || '0') + ' // ' + (g.valueToCode(b, 'B', PO.UNARY_SIGN) || '1') + ')', PO.FUNCTION_CALL]);
   both('kibo_round_n', jfn('round', [['X', '0'], ['N', '0']]), (b, g, u) => pcall('round(' + u.v('X', '0') + ', int(' + u.v('N', '0') + '))'));
-  both('kibo_minmax', (b, g, u) => call('Math.' + u.f('OP') + '(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')'), (b, g, u) => pcall(u.f('OP') + '(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')'));
+  both('kibo_minmax', (b, g, u) => call("api.minmax('" + u.f('OP') + "', " + u.v('A', '0') + ', ' + u.v('B', '0') + ')'), (b, g, u) => pcall(u.f('OP') + '(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')'));
   both('kibo_cast', (b, g, u) => call('api.to_' + u.f('T') + '(' + u.v('X', '0') + ')'), (b, g, u) => pcall(u.f('T') + '(' + u.v('X', '0') + ')'));
   both('kibo_range', jfn('range', [['A', '1'], ['B', '0']]), (b, g, u) => {
     const e = u.v('B', '0'); return pcall('list(range(int(' + u.v('A', '1') + '), ' + (/^\d+$/.test(e) ? String(+e + 1) : 'int(' + e + ') + 1') + '))');
@@ -104,13 +104,31 @@
 
   // 內建積木的 JS 版改成和 Python 一樣的結果（除以 0 會出錯、負數取餘數、清單比內容、True／False 的寫法…）
   const over = (type, f) => { const orig = JS.forBlock[type]; JS.forBlock[type] = function (b, g) { const r = f(b, g, mk(b, g, 'js')); return r === undefined ? orig.call(this, b, g) : r; }; };
-  over('logic_compare', (b, g, u) => { const op = u.f('OP'); if (op === 'EQ' || op === 'NEQ') return op === 'EQ' ? call('api.eq(' + u.v('A') + ', ' + u.v('B') + ')') : ['!api.eq(' + u.v('A') + ', ' + u.v('B') + ')', JO.LOGICAL_NOT]; return call('api.cmp(' + u.v('A', '0') + ", '" + op + "', " + u.v('B', '0') + ')'); });
-  over('math_arithmetic', (b, g, u) => (u.f('OP') === 'DIVIDE' ? call('api.div(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')') : undefined));
+  over('logic_compare', (b, g, u) => { const op = u.f('OP'); if (op === 'EQ' || op === 'NEQ') return op === 'EQ' ? call('api.eq(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')') : ['!api.eq(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')', JO.LOGICAL_NOT]; return call('api.cmp(' + u.v('A', '0') + ", '" + op + "', " + u.v('B', '0') + ')'); });
+  over('math_arithmetic', (b, g, u) => (u.f('OP') === 'DIVIDE' || u.f('OP') === 'POWER' ? call('api.' + (u.f('OP') === 'POWER' ? 'pow' : 'div') + '(' + u.v('A', '0') + ', ' + u.v('B', '0') + ')') : undefined));
   over('math_modulo', (b, g, u) => call('api.mod(' + u.v('DIVIDEND', '0') + ', ' + u.v('DIVISOR', '0') + ')'));
   over('math_round', (b, g, u) => (u.f('OP') === 'ROUND' ? call('api.round(' + u.v('NUM', '0') + ', 0)') : undefined));
-  over('math_single', (b, g, u) => (u.f('OP') === 'ROOT' ? call('api.sqrt(' + u.v('NUM', '0') + ')') : undefined));
+  over('math_single', (b, g, u) => { const m = { ROOT: 'sqrt', LN: 'ln', LOG10: 'log10', EXP: 'exp', POW10: 'pow10' }[u.f('OP')]; return m ? call('api.' + m + '(' + u.v('NUM', '0') + ')') : undefined; });
+  over('math_trig', (b, g, u) => (/^A(SIN|COS)$/.test(u.f('OP')) ? call('api.' + u.f('OP').toLowerCase() + '(' + u.v('NUM', '0') + ')') : undefined));
+  over('math_random_int', jfn('random_int', [['FROM', '0'], ['TO', '0']]));
+  over('math_change', (b, g, u) => { const n = g.getVariableName(u.f('VAR')); return n + ' = api.change(' + n + ', ' + u.v('DELTA', '0') + ', ' + JSON.stringify(b.getField('VAR').getText()) + ');\n'; });
+  over('text_append', (b, g, u) => { const n = g.getVariableName(u.f('VAR')); return n + ' = api.join_text([' + n + ', ' + u.v('TEXT', "''") + ']);\n'; });
+  over('text_changeCase', (b, g, u) => call('api.text_case(' + u.v('TEXT', "''") + ", '" + u.f('CASE') + "')"));
+  over('text_replace', (b, g, u) => call('api.replace(' + u.v('TEXT', "''") + ', ' + u.v('FROM', "''") + ', ' + u.v('TO', "''") + ')'));
+  over('lists_split', (b, g, u) => (u.f('MODE') === 'SPLIT' ? call('api.split(' + u.v('INPUT', "''") + ', ' + u.v('DELIM', 'undefined') + ')') : call('api.join_list(' + u.v('INPUT', '[]') + ', ' + u.v('DELIM', "''") + ')')));
+  over('lists_sort', (b, g, u) => call('api.sort(' + u.v('LIST', '[]') + ", '" + u.f('TYPE') + "', " + (u.f('DIRECTION') === '1' ? 1 : -1) + ')'));
+  { const orig = PY.forBlock.lists_split; // 清單裡有數字也能接成文字
+    PY.forBlock.lists_split = function (b, g) { const u = mk(b, g, 'py'); return u.f('MODE') === 'JOIN' ? [(g.valueToCode(b, 'DELIM', PO.MEMBER) || "''") + '.join(map(str, ' + u.v('INPUT', '[]') + '))', PO.FUNCTION_CALL] : orig.call(this, b, g); }; }
+  // 這塊算出來一定是 True／False 嗎？（「而且／或」裡面放了變數、清單就不一定）
+  const isBool = (c) => { if (!c) return true; const k = c.outputConnection.getCheck(); return !!k && k.includes('Boolean') && (c.type !== 'logic_operation' || (isBool(c.getInputTargetBlock('A')) && isBool(c.getInputTargetBlock('B')))); };
+  // 而且／或：空的清單、空的字典也算「不成立」，結果和 Python 一樣
+  over('logic_operation', (b, g, u) => {
+    if (isBool(b.getInputTargetBlock('A')) && isBool(b.getInputTargetBlock('B'))) return undefined;
+    const d = u.f('OP') === 'AND' && (b.getInputTargetBlock('A') || b.getInputTargetBlock('B')) ? 'true' : 'false', a = u.v('A', d), c = u.v('B', d);
+    return ['(api.push(' + a + ') ? ' + (u.f('OP') === 'AND' ? '(api.pop(), ' + c + ') : api.pop()' : 'api.pop() : (api.pop(), ' + c + ')') + ')', JO.ATOMIC];
+  });
   over('text_join', (b, g, u) => { const p = []; for (let i = 0; b.getInput('ADD' + i); i++) p.push(u.v('ADD' + i, "''")); return call('api.join_text([' + p.join(', ') + '])'); });
-  over('lists_indexOf', (b, g, u) => (u.f('END') === 'FIRST' ? call('api.index_of(' + u.v('VALUE', '[]') + ', ' + u.v('FIND') + ')') : undefined));
+  over('lists_indexOf', (b, g, u) => call('api.' + (u.f('END') === 'FIRST' ? 'index_of(' : 'last_index_of(') + u.v('VALUE', '[]') + ', ' + u.v('FIND', '[]') + ')'));
   over('lists_getIndex', (b, g, u) => {
     const m = u.f('MODE'), w = u.f('WHERE'), l = () => u.v('VALUE', '[]');
     if (w === 'RANDOM') return undefined;
@@ -119,7 +137,12 @@
     const c = 'api.list_pop(' + l() + ', ' + n + ', ' + (w === 'LAST' || w === 'FROM_END') + ')';
     return m === 'REMOVE' ? c + ';\n' : call(c);
   });
-  over('lists_setIndex', (b, g, u) => (u.f('MODE') === 'SET' && u.f('WHERE') === 'FROM_START' ? 'api.list_set(' + u.v('LIST', '[]') + ', ' + u.v('AT', '1') + ', ' + u.v('TO') + ');\n' : undefined));
+  over('lists_setIndex', (b, g, u) => {
+    const w = u.f('WHERE'), ins = u.f('MODE') === 'INSERT', end = w === 'LAST' || w === 'FROM_END'; if (w === 'RANDOM') return undefined;
+    if (ins && w === 'LAST') return 'api.list_insert(' + u.v('LIST', '[]') + ', 1e15, ' + u.v('TO') + ');\n';
+    const n = w === 'FIRST' ? '1' : w === 'LAST' ? '-1' : (w === 'FROM_END' && !ins ? '-(' : '(') + u.v('AT', '1') + ')';
+    return 'api.' + (ins ? 'list_insert(' : 'list_set(') + u.v('LIST', '[]') + ', ' + n + ', ' + u.v('TO') + ', ' + end + ');\n';
+  });
   // 「每個控制週期 重複執行」裡的 continue 也要先等一個週期，不然會空轉
   const LOOPS = Blockly.libraryBlocks ? Blockly.libraryBlocks.loops.loopTypes : new Set(['controls_repeat', 'controls_repeat_ext', 'controls_forEach', 'controls_for', 'controls_whileUntil']);
   for (const t of ['kibo_loop_until', 'kibo_forever']) LOOPS.add(t);
@@ -127,7 +150,8 @@
     const orig = G.forBlock.controls_flow_statements;
     G.forBlock.controls_flow_statements = function (b, g) {
       let p = b.getSurroundParent(); while (p && !LOOPS.has(p.type)) p = p.getSurroundParent();
-      return (b.getFieldValue('FLOW') === 'CONTINUE' && p && /^kibo_/.test(p.type) ? code : '') + orig.call(this, b, g);
+      if (!p) return ''; // 放在重複迴圈外面：積木會變灰、有驚嘆號，直接略過（不然整個程式都不能跑）
+      return (b.getFieldValue('FLOW') === 'CONTINUE' && /^kibo_/.test(p.type) ? code : '') + orig.call(this, b, g);
     };
   }
   both('kibo_list_at', (b, g, u) => call('api.list_at(' + u.v('LIST') + ', ' + u.v('N', '1') + ')'), (b, g, u) => {
@@ -136,7 +160,7 @@
   });
   // 兩點之間的距離／時間：可以填 ID（數字）或座標
   const pyLeg = (g) => {
-    const P = g.provideFunction_('point_of', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(p):', "    return api.find_checkpoint(p)['position'] if isinstance(p, (int, float)) else p"]);
+    const P = g.provideFunction_('point_of', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(p):', "    return api.find_checkpoint(p)['position'] if isinstance(p, (int, float, str)) else p['position'] if isinstance(p, dict) else p"]);
     const D = g.provideFunction_('leg_distance', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):', '    return v_dist(' + P + '(a), ' + P + '(b))']);
     // 內建控制器的飛行時間（速度規劃照官方 ctl_only：加速 → 最快 0.2 m/s → 減速，停好再轉，維持 3 秒才算到）
     const C = () => {
@@ -156,7 +180,7 @@
         '        if e <= r - s: return vm / a + (e - s) / vm',
         '        return total(r, v, a) - math.sqrt(2 * (r - e) / a)',
         '    def pose(p):',
-        "        return list(api.find_checkpoint(p)['attitude']['quaternion']) if isinstance(p, (int, float)) else None",
+        "        return list(api.find_checkpoint(p)['attitude']['quaternion']) if isinstance(p, (int, float, str)) else list(p['attitude']['quaternion']) if isinstance(p, dict) else None",
         '    pa, pb = ' + P + '(a), ' + P + '(b)',
         '    qa = pose(a) or list(api.orientation()); qb = pose(b) or qa',
         '    e = [pb[i] - pa[i] for i in range(3)]; d = math.sqrt(sum(x * x for x in e))',
@@ -173,7 +197,7 @@
       g.definitions_.import_math = 'import math';
       return g.provideFunction_('pd_time', ['def ' + g.FUNCTION_NAME_PLACEHOLDER_ + '(a, b):',
         '    # PD 飛行大約要幾秒：加速和煞車 + 轉彎（邊飛邊轉，只多一點點）',
-        "    pose = lambda p: api.find_checkpoint(p)['attitude']['quaternion'] if isinstance(p, (int, float)) else None",
+        "    pose = lambda p: api.find_checkpoint(p)['attitude']['quaternion'] if isinstance(p, (int, float, str)) else p['attitude']['quaternion'] if isinstance(p, dict) else None",
         '    qa = pose(a) or api.orientation()',
         '    turn = v_len(q_error_vec(qa, pose(b) or qa))',
         '    return max(16.8 * math.sqrt(' + D + '(a, b)) + 0.25 * turn - 1.9, 5 * math.sqrt(turn), 0)']);
@@ -262,7 +286,7 @@
     (b, g) => 'while not ' + (g.valueToCode(b, 'COND', PO.LOGICAL_NOT) || 'False') + ' and not api.is_shutdown():\n' + g.INDENT + 'api.rate_sleep()\n');
 
   // ---------------- 運算 ----------------
-  both('kibo_square', (b, g, u) => call('Math.pow(' + u.v('X', '0') + ', 2)'), (b, g, u) => pcall('pow(' + u.v('X', '0') + ', 2)'));
+  both('kibo_square', (b, g, u) => call('api.pow(' + u.v('X', '0') + ', 2)'), (b, g, u) => pcall('pow(' + u.v('X', '0') + ', 2)'));
   both('kibo_add3', (b, g) => ['(' + ['A', 'B', 'C'].map((n) => g.valueToCode(b, n, JO.ADDITION) || '0').join(' + ') + ')', JO.ATOMIC],
     (b, g) => ['(' + ['A', 'B', 'C'].map((n) => g.valueToCode(b, n, PO.ADDITIVE) || '0').join(' + ') + ')', PO.ATOMIC]);
 
@@ -325,7 +349,8 @@
       return r;
     };
   }
-  const origCall = JS.forBlock['procedures_callreturn'];
+  const callFn = JS.forBlock['procedures_callreturn'];
+  const origCall = function (b, g) { const n = b.getFieldValue('NAME'); return Blockly.Procedures.getDefinition(n, b.workspace) ? callFn.call(this, b, g) : ['api.no_function(' + JSON.stringify(n) + ')', JO.FUNCTION_CALL]; };
   JS.forBlock['procedures_callreturn'] = function (b, g) { const [c] = origCall.call(this, b, g); return ['(await ' + c + ')', JO.ATOMIC]; };
   JS.forBlock['procedures_callnoreturn'] = function (b, g) { const [c] = origCall.call(this, b, g); return 'await ' + c + ';\n'; };
 
@@ -337,13 +362,13 @@
   };
   JS.forBlock.controls_for = function (b, g) {
     const n = (k) => g.valueToCode(b, k, JO.NONE) || '0';
-    return loop(b, g, 'api.count(' + n('FROM') + ', ' + n('TO') + ', ' + n('BY') + ')');
+    return loop(b, g, 'api.count(' + n('FROM') + ', ' + n('TO') + ', ' + (g.valueToCode(b, 'BY', JO.NONE) || '1') + ')');
   };
   JS.forBlock.controls_forEach = function (b, g) { return loop(b, g, g.valueToCode(b, 'LIST', JO.NONE) || '[]'); };
 
   JS.forBlock.controls_repeat_ext = function (b, g) { // 次數有小數時只取整數部分（Python 的 int()）
     const x = g.nameDB_.getDistinctName('n_', Blockly.Names.NameType.VARIABLE);
-    return 'for (let ' + x + ' = Math.trunc(' + (g.valueToCode(b, 'TIMES', JO.NONE) || '0') + '); ' + x + ' > 0; ' + x + '--) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
+    return 'for (let ' + x + ' = api.times(' + (g.valueToCode(b, 'TIMES', JO.NONE) || '0') + '); ' + x + ' > 0; ' + x + '--) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
   };
 
   // 迴圈保護：JS 每圈讓出一次（像 Scratch），避免無窮迴圈卡死瀏覽器；也用來逐塊高亮
@@ -357,7 +382,7 @@
   const CHECK = {
     need_list: { lists_getIndex: ['VALUE', '取第幾項'], lists_setIndex: ['LIST', '改清單'], lists_sort: ['LIST', '排序'], lists_reverse: ['LIST', '反轉'],
       kibo_append: ['LIST', '在清單最後面加入'], kibo_remove: ['LIST', '從清單刪掉'], kibo_list_stat: ['LIST', '總和／最大／最小'], kibo_list_copy: ['LIST', '複製一份清單'] },
-    need_seq: { lists_length: ['VALUE', '有幾項'], lists_isEmpty: ['VALUE', '是空的'], kibo_slice: ['LIST', '第幾項到第幾項'], lists_indexOf: ['VALUE', '排第幾'] },
+    need_seq: { lists_length: ['VALUE', '有幾項'], lists_isEmpty: ['VALUE', '是空的'], text_length: ['VALUE', '□ 的長度（幾個字）'], lists_indexOf: ['VALUE', '排第幾'] },
     need_vec: { kibo_vec_arith: ['A,B', '向量 □ ＋／－ □'], kibo_vec_scale: ['V', '向量 □ × 數字'], kibo_vec_dot: ['A,B', '內積'], kibo_vec_cross: ['A,B', '外積'], kibo_vec_len: ['V', '□ 的長度'],
       kibo_vec_norm: ['V', '□ 的單位向量'], kibo_vec_dist: ['A,B', '座標 □ 到座標 □ 的距離'], kibo_vec_clamp: ['V', '把 □ 的長度限制在 □ 以內'], kibo_world_to_body: ['V', '把 □ 轉成機體座標'], kibo_body_to_world: ['V', '把 □ 轉成世界座標'],
       kibo_send_wrench: ['F,T', '送出推力'], kibo_move_to: ['POS', '飛到 位置 □'], kibo_look_at: ['POS,TARGET', '把相機對準'], kibo_quat_axis_angle: ['AXIS', '繞 □ 旋轉'] },
@@ -365,23 +390,33 @@
       kibo_quat_angle: ['A,B', '□ 和 □ 相差幾度'], kibo_quat_error: ['CUR,TGT', '姿態誤差向量'], kibo_quat_slerp: ['A,B', '從 □ 轉到 □'], kibo_camera_dir: ['Q', '相機方向'], kibo_quat_get: ['Q', '四元數 □ 的 x／y／z／w'] },
     need_xyz: { kibo_vec_get: ['V', '□ 的 x／y／z'] },
     need_cp: { kibo_cp_prop: ['CP', '檢查點 □ 的 …'], kibo_is_goal: ['CP', '□ 是終點嗎'], kibo_judge_dist: ['CP', '現在到 □ 的距離'], kibo_judge_center: ['CP', '現在對 □ 的置中角'], kibo_judge_roll: ['CP', '現在對 □ 的 roll 誤差'], kibo_judge_level: ['CP', '現在通知 □ 會拿到的等級'] },
+    need_cut: { kibo_slice: ['LIST', '第幾項到第幾項'] },
+    need_text: { text_changeCase: ['TEXT', '變成大寫／小寫'], text_trim: ['TEXT', '去掉空格'], text_count: ['SUB,TEXT', '計算 □ 在 □ 出現幾次'], text_replace: ['FROM,TO,TEXT', '把 □ 換成 □'], lists_split: ['INPUT,DELIM', '把文字分成清單'] },
+    need_idx: { kibo_list_at: ['N', '□ 第 □ 項的值'], kibo_slice: ['A,B', '第 □ 項到第 □ 項'], kibo_cp_info: ['N', '第 □ 個檢查點'] },
+    need_id: { kibo_move_to_id: ['ID', ''], kibo_pd_fly: ['ID', ''] },
     need_iter: { controls_forEach: ['LIST', '對 □ 裡的每一個'] },
     need_num: { kibo_wait: ['SEC', '等待 □ 秒'], kibo_pd_fly: ['KP,KD', '用 PD 控制飛到檢查點 … KP □ KD □'], kibo_send_wrench_xyz: ['FX,FY,FZ,TX,TY,TZ', '送出推力'], kibo_vec: ['X,Y,Z', '向量 x y z'], kibo_vec_scale: ['S', '向量 × 數字 □'], kibo_vec_clamp: ['MAX', '長度限制在 □ 以內'],
       kibo_quat: ['X,Y,Z,W', '四元數 x y z w'], kibo_quat_axis_angle: ['DEG', '旋轉 □ 度'], kibo_quat_slerp: ['T', '轉了 □'], controls_for: ['FROM,TO,BY', '用 i 從 □ 數到 □'], controls_repeat_ext: ['TIMES', '重複 □ 次'], math_arithmetic: ['A,B', '加減乘除'], math_modulo: ['DIVIDEND,DIVISOR', '餘數'],
-      math_single: ['NUM', '平方根／絕對值'], math_round: ['NUM', '四捨五入'], math_constrain: ['VALUE,LOW,HIGH', '限制在 □ 到 □ 之間'],
+      math_single: ['NUM', '平方根／絕對值'], math_trig: ['NUM', '三角函數'], math_atan2: ['X,Y', 'atan2'], math_change: ['DELTA', '將 □ 改變 □'], math_random_int: ['FROM,TO', '隨機整數 □ 到 □'], lists_getIndex: ['AT', '第 □ 項'], lists_setIndex: ['AT', '第 □ 項'], math_round: ['NUM', '四捨五入'], math_constrain: ['VALUE,LOW,HIGH', '限制在 □ 到 □ 之間'],
       kibo_idiv: ['A,B', '商'], kibo_add3: ['A,B,C', '三個數相加'], kibo_square: ['X', '平方'], kibo_minmax: ['A,B', '比較小／比較大'], kibo_round_n: ['X,N', '四捨五入'], kibo_range: ['A,B', '整數清單'] },
   };
-  for (const [fnName, types] of Object.entries(CHECK)) for (const [type, [inputs, what]] of Object.entries(types)) {
-    const orig = JS.forBlock[type], names = inputs.split(',');
-    JS.forBlock[type] = function (b, g) {
-      const prev = g.valueToCode;
-      g.valueToCode = function (blk, name, order) {
-        const code = prev.call(g, blk, name, blk === b && names.includes(name) ? JO.NONE : order);
-        return blk === b && names.includes(name) && code && !(fnName === 'need_num' && /^-?\d+(\.\d+)?$/.test(code)) ? 'api.' + fnName + '(' + code + ", '" + what + "')" : code;
-      };
-      try { return orig.call(this, b, g); } finally { g.valueToCode = prev; }
-    };
-  }
+  // 「如果 □」這種格子放了清單、文字時，空的算不成立（和 Python 一樣）
+  const COND = { controls_if: /^IF\d+$/, controls_whileUntil: /^BOOL$/, logic_negate: /^BOOL$/, logic_ternary: /^IF$/, kibo_loop_until: /^COND$/, kibo_wait_until: /^COND$/, procedures_ifreturn: /^CONDITION$/ };
+  // 哪一塊的哪一格要檢查什麼：RULE[積木][格子] = [檢查函式, 說明]
+  const RULE = {};
+  for (const [fnName, types] of Object.entries(CHECK)) for (const [type, [inputs, what]] of Object.entries(types))
+    for (const n of inputs.split(',')) (RULE[type] = RULE[type] || {})[n] = [fnName, what];
+  const v2c = JS.valueToCode;
+  JS.valueToCode = function (b, name, order) {
+    let r = RULE[b.type] && RULE[b.type][name];
+    if (b.type === 'lists_split' && name === 'INPUT' && b.getFieldValue('MODE') === 'JOIN') r = ['need_list', '把清單接成文字'];
+    if (r) {
+      const code = v2c.call(this, b, name, JO.NONE) || (r[0] === 'need_cp' ? 'null' : '');
+      return code && !(/^need_(num|idx|id)$/.test(r[0]) && /^-?\d+(\.\d+)?$/.test(code)) ? 'api.' + r[0] + '(' + code + ", '" + r[1] + "')" : code;
+    }
+    const c = COND[b.type] && COND[b.type].test(name) && b.getInputTargetBlock(name);
+    return c && !isBool(c) ? 'api.truth(' + v2c.call(this, b, name, JO.NONE) + ')' : v2c.call(this, b, name, order);
+  };
 
   // 只產生「帽子積木」與「自訂函式」底下的程式，散落的積木不執行（和 Scratch 一樣）
   function gen(ws, g) {
