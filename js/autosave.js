@@ -118,7 +118,13 @@
   function note(text) {
     const d = document.createElement('div'); d.className = 'notebar'; d.textContent = text; document.body.prepend(d); setTimeout(() => d.remove(), 7000);
   }
-  function pushSoon(ms) { clearTimeout(pushT); pushT = setTimeout(() => sync(false), ms || 2500); }
+  // 停手 0.8 秒就上傳；一直改的話，最多 3 秒也會先上傳一次。失敗時 3、6、12、20 秒後再試
+  let since = 0, fails = 0;
+  function pushSoon(ms) {
+    if (!pushT) since = Date.now();
+    if (ms == null) ms = Math.min(800, Math.max(0, since + 3000 - Date.now()));
+    clearTimeout(pushT); pushT = setTimeout(() => { pushT = null; sync(false); }, ms);
+  }
   // 先看雲端有沒有被別台改過，沒有才存上去
   async function sync(first) {
     if (!token || clash || busy) return;
@@ -150,7 +156,8 @@
       cloud = 'ok'; if (rec && !rec.dirty) edited = false;
     } catch (e) { if (me !== session) return; cloud = e.kind === 'login' ? 'login' : 'wait'; cloudErr = e.message; }
     finally { if (me === session) { busy = false; show(); } }
-    if (cloud === 'wait') pushSoon(20000); else if (cloud === 'ok' && rec && rec.named && rec.dirty) pushSoon();
+    if (cloud === 'wait') pushSoon(Math.min(20000, 3000 * 2 ** fails++)); else fails = 0;
+    if (cloud === 'ok' && rec && rec.named && rec.dirty) pushSoon();
   }
   let cloudErr = '', gsi = null;
   const loadGsi = () => gsi || (gsi = new Promise((ok, no) => {
@@ -214,7 +221,7 @@
   }
   function setName(raw) { // 回傳錯誤說明；沒問題就是空的
     const n = App.cleanName(raw); if (!n) return '請先打一個名字';
-    App.name = n; named = true; save(); return '';
+    App.name = n; named = true; save(); if (token) pushSoon(0); return '';
   }
   nd.querySelector('form').onsubmit = (e) => { const m = setName($('ndIn').value); $('ndErr').textContent = m; if (m) e.preventDefault(); };
   $('ndLater').onclick = () => nd.close();
@@ -230,10 +237,10 @@
   document.body.appendChild(dlg);
   function show() {
     const saving = timer || busy || (rec && rec.named && rec.dirty && cloud === 'ok' && !clash);
-    chip.textContent = failed ? '⚠️ 沒存到' : clash ? '⚠️ 選一份' : rec && !rec.named ? '✏️ 先取檔名' : saving ? '⏳ 存檔中' : cloud === 'login' ? '🔑 再連接雲端' : rec && !rec.dirty && cloud === 'ok' ? '☁️ 已存雲端' : rec ? '💾 已存這台' : '☁️ 自動存檔';
+    chip.textContent = failed ? '⚠️ 沒存到' : clash ? '⚠️ 選一份' : rec && !rec.named ? '✏️ 先取檔名' : timer ? '⏳ 存檔中' : saving ? '⬆️ 上傳中' : cloud === 'login' ? '🔑 再連接雲端' : rec && !rec.dirty && cloud === 'ok' ? '☁️ 已存雲端' : rec ? '💾 已存這台' : '☁️ 自動存檔';
     if (!dlg.open) return;
     $('auState').textContent = failed ? '這個瀏覽器不讓網頁存東西（可能是無痕模式），請用「💾 存檔」。' : !rec ? '開始改積木時會先請你取檔名，取好就自動存檔。' : !rec.named ? '還沒開始自動存檔：請先取檔名。（現在的積木只暫時留在這台裝置）'
-      : '上次存檔：' + when(rec.t) + (cloud === 'ok' ? (rec.dirty ? '，正在存到雲端' : '，你的雲端硬碟也有一份') : cloud === 'login' ? '，只存在這台。登入過期了，請再連接一次' : cloud === 'wait' ? '，只存在這台。' + cloudErr + '，等一下會自動再試' : '，存在這台裝置');
+      : '上次存檔：' + when(rec.t) + (cloud === 'ok' ? (rec.dirty ? '，這台已經存好，正在上傳到雲端' : '，你的雲端硬碟也有一份') : cloud === 'login' ? '，只存在這台。登入過期了，請再連接一次' : cloud === 'wait' ? '，只存在這台。' + cloudErr + '，等一下會自動再試' : '，存在這台裝置');
     $('auRename').textContent = rec && rec.named ? '改名' : '開始存檔'; $('auRename').parentNode.hidden = !rec; showFiles();
     if (CLIENT) { $('auLink').textContent = linked() ? '🔑 再連接一次' : '☁️ 連接我的 Google 雲端'; $('auLink').hidden = cloud === 'ok' || cloud === 'wait'; $('auUnlink').hidden = !linked();
       $('auOn').textContent = cloud === 'ok' ? '✅ 已連接' : cloud === 'wait' ? '⚠️ ' + (cloudErr || '連不到雲端') : ''; $('auOn').hidden = !$('auOn').textContent; }
