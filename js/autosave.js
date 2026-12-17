@@ -158,7 +158,7 @@
     $('clMine').onclick = () => { keepOld(v.json, v.name, v.t); hideClash(); flush(); if (!rec) rec = { t: Date.now(), name: App.name, json: current(), tab: TAB }; rec.base = v.rev; rec.dirty = true; store(); sync(true); };
   }
   // ---------------- 畫面 ----------------
-  const chip = document.createElement('button'); chip.id = 'autoChip'; chip.className = 'namechip'; chip.title = '自動存檔：按一下看代碼、舊的紀錄';
+  const chip = document.createElement('button'); chip.id = 'autoChip'; chip.className = 'namechip'; chip.title = '自動存檔：按一下可以看舊的紀錄、連接自己的雲端';
   $('more').appendChild(chip);
   const dlg = document.createElement('dialog'); dlg.id = 'autoDlg';
   dlg.innerHTML = '<h3>☁️ 自動存檔</h3><p id="auState"></p>' +
