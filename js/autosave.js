@@ -225,7 +225,7 @@
   const dlg = document.createElement('dialog'); dlg.id = 'autoDlg'; dlg.className = 'auto';
   dlg.innerHTML = '<h3>☁️ 自動存檔</h3><p id="auState"></p><div class="row"><input id="auName" maxlength="60" placeholder="先取個檔名" autocomplete="off" spellcheck="false"><span class="ext">.json</span><button id="auRename"></button></div>' +
     (CLIENT ? '<h4>存到我自己的 Google 雲端硬碟</h4><p class="n">連接以後，在另一台裝置登入同一個 Google 帳號，就能接著做。一個作品一個檔案，只在你自己的雲端硬碟裡。</p>' +
-    '<div class="row"><button id="auLink"></button><button id="auUnlink">中斷連接</button></div><div id="auFiles"></div>' : '') + '<p id="auErr" class="err"></p>' +
+    '<div class="row"><span id="auOn" hidden></span><button id="auLink"></button><button id="auUnlink">中斷連接</button></div><div id="auFiles"></div>' : '') + '<p id="auErr" class="err"></p>' +
     '<h4>舊的紀錄</h4><div id="auHist"></div><div class="btns"><button id="auClose">關閉</button></div>';
   document.body.appendChild(dlg);
   function show() {
@@ -235,7 +235,8 @@
     $('auState').textContent = failed ? '這個瀏覽器不讓網頁存東西（可能是無痕模式），請用「💾 存檔」。' : !rec ? '開始改積木時會先請你取檔名，取好就自動存檔。' : !rec.named ? '還沒開始自動存檔：請先取檔名。（現在的積木只暫時留在這台裝置）'
       : '上次存檔：' + when(rec.t) + (cloud === 'ok' ? (rec.dirty ? '，正在存到雲端' : '，你的雲端硬碟也有一份') : cloud === 'login' ? '，只存在這台。登入過期了，請再連接一次' : cloud === 'wait' ? '，只存在這台。' + cloudErr + '，等一下會自動再試' : '，存在這台裝置');
     $('auRename').textContent = rec && rec.named ? '改名' : '開始存檔'; $('auRename').parentNode.hidden = !rec; showFiles();
-    if (CLIENT) { $('auLink').textContent = linked() ? '🔑 再連接一次' : '☁️ 連接我的 Google 雲端'; $('auLink').hidden = cloud === 'ok' || cloud === 'wait'; $('auUnlink').hidden = !linked(); }
+    if (CLIENT) { $('auLink').textContent = linked() ? '🔑 再連接一次' : '☁️ 連接我的 Google 雲端'; $('auLink').hidden = cloud === 'ok' || cloud === 'wait'; $('auUnlink').hidden = !linked();
+      $('auOn').textContent = cloud === 'ok' ? '✅ 已連接' : cloud === 'wait' ? '⚠️ ' + (cloudErr || '連不到雲端') : ''; $('auOn').hidden = !$('auOn').textContent; }
   }
   function row(box, text, label, fn) {
     const r = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button'); r.className = 'row';
