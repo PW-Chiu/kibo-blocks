@@ -2,7 +2,7 @@
 (function () {
   const C = {
     event: '#FFBF00', mission: '#9966FF', sense: '#5CB1D6', motion: '#4C97FF', control: '#FFAB19',
-    vector: '#0FBD8C', quat: '#CF63CF', judge: '#FF6680', log: '#8C8C8C',
+    vector: '#0FBD8C', quat: '#CF63CF', judge: '#C2185B', log: '#8C8C8C',
   };
   window.KIBO_COLORS = C;
   // 新的自訂函式不要自動加「描述此函式…」註解
@@ -123,7 +123,7 @@
       tooltip: '送出 /ctl/command（STOP_MOVING）：減速停下並保持姿態。' }),
     stmt({ type: 'kibo_rate_sleep', message0: '⏱ 等待一個控制週期（1/20 秒）', colour: C.motion,
       tooltip: 'rospy.Rate(20).sleep()。控制迴圈每圈都要等一下，讓新的定位資料進來、推力有時間作用。' }),
-    stmt({ type: 'kibo_wait', message0: '⏳ 等待 %1 秒', args0: [num('SEC')], colour: C.motion,
+    stmt({ type: 'kibo_wait', message0: '⏳ 等待 %1 秒', args0: [num('SEC')], colour: C.control,
       tooltip: 'rospy.sleep(秒)。等待時推力維持上一次送出的值。' }),
 
     // ---------------- 控制（補充 Scratch 風格） ----------------

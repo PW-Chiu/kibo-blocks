@@ -16,7 +16,7 @@
   const join = (...parts) => B('text_join', { extraState: { itemCount: parts.length }, inputs: I(Object.fromEntries(parts.map((p, i) => ['ADD' + i, p]))) });
   const log = (msg) => B('kibo_log', { inputs: I({ MSG: msg }) });
   const idInfo = (id, p) => B('kibo_id_info', { fields: { PROP: p }, inputs: I({ ID: id }) });
-  const firstId = () => B('lists_getIndex', { fields: { MODE: 'GET', WHERE: 'FROM_START' }, inputs: I({ VALUE: B('kibo_list_ids'), AT: num(1) }) });
+  const firstId = () => B('kibo_cp_info', { fields: { PROP: 'id' }, inputs: I({ N: num(1) }) });
   const cmp = (op, a, b) => B('logic_compare', { fields: { OP: op }, inputs: I({ A: a, B: b }) });
   const and = (a, b) => B('logic_operation', { inline: false, fields: { OP: 'AND' }, inputs: I({ A: a, B: b }) });
   const or = (a, b) => B('logic_operation', { inline: false, fields: { OP: 'OR' }, inputs: I({ A: a, B: b }) });
