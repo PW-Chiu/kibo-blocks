@@ -9,17 +9,31 @@
     fontStyle: { family: '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', size: 12 },
     componentStyles: { workspaceBackgroundColour: '#f9f9fb', toolboxBackgroundColour: '#ffffff', flyoutBackgroundColour: '#f2f4f8', flyoutOpacity: 1 },
   });
+  // 手機（直的或橫的）：捲動條變細、積木小一點、積木選單裡的長說明折成兩行。條件要和 app.css 的手機版面一樣
+  const PHONE = window.matchMedia('(max-width: 600px), (max-height: 500px) and (max-width: 1000px)'), phone = PHONE.matches;
+  if (phone) {
+    Blockly.Scrollbar.scrollbarThickness = 14;
+    const fold = (list) => list.flatMap((x) => {
+      if (x.contents) x.contents = fold(x.contents);
+      if (x.kind !== 'label' || x.text.length <= 22) return [x];
+      const ind = x.text.match(/^ */)[0], out = []; let t = x.text;
+      for (; t.length > 22; t = ind + t.slice(22)) out.push({ kind: 'label', text: t.slice(0, 22) }, { kind: 'sep', gap: '4' });
+      return [...out, { kind: 'label', text: t }];
+    });
+    window.KIBO_TOOLBOX.contents = fold(window.KIBO_TOOLBOX.contents);
+  }
   const ws = Blockly.inject('blocklyDiv', {
     toolbox: window.KIBO_TOOLBOX, renderer: 'zelos', theme, media: 'vendor/blockly/media/',
     grid: { spacing: 40, length: 2, colour: '#dde', snap: true },
-    zoom: { controls: true, wheel: true, startScale: 0.8, maxScale: 2, minScale: 0.3, scaleSpeed: 1.15 },
+    zoom: { controls: true, wheel: true, startScale: phone ? 0.7 : 0.8, maxScale: 2, minScale: 0.3, scaleSpeed: 1.15 },
     trashcan: true, move: { scrollbars: true, drag: true, wheel: true }, sounds: true,
   });
   window.KiboWS = ws;
   // 變數刪掉又重建同名的，再按復原時 Blockly 會出錯：略過那一步就好
   const undo0 = ws.undo.bind(ws); ws.undo = (redo) => { try { undo0(redo); } catch (e) { console.warn('復原略過一步', e); } };
   let errMark = null; // 出錯的積木（叉叉）
-  window.KiboApp = { get world() { return world; }, get running() { return !!runner; } };
+  window.KiboApp = { get world() { return world; }, get running() { return !!runner; },
+    load: (s) => loadState(s), viewTopLeft: () => viewTopLeft(), get name() { return projName; }, set name(n) { projName = n; } };
 
   // 先在看不見的地方試載一次：檔案壞掉的話就不要動到目前的積木
   function checkState(state) {
@@ -28,13 +42,15 @@
     try { Blockly.serialization.workspaces.load(JSON.parse(JSON.stringify(state)), t); window.KiboGen.genJS(t); }
     catch (e) { console.warn(e); throw new Error('檔案裡有不認識的積木，或檔案壞掉了'); } finally { t.dispose(); }
   }
-  function loadState(state) {
+  function loadState(state, isExample) {
     checkState(state);
+    if (window.KiboApp.beforeLoad) window.KiboApp.beforeLoad(); // 自動存檔：先留一份舊的
     Blockly.Events.disable();
     clearErrMark();
     try { ws.clear(); Blockly.serialization.workspaces.load(state, ws); } finally { Blockly.Events.enable(); }
     ensureHat(); refreshCode();
     ws.clearUndo(); setTimeout(() => ws.clearUndo(), 0); // 復原（Ctrl+Z）不要跑回上一個檔案的積木
+    if (window.KiboApp.afterLoad) setTimeout(window.KiboApp.afterLoad, 0, isExample);
   }
   // 把畫面移到最左上角的積木（開始積木）
   function viewTopLeft() {
@@ -53,17 +69,17 @@
   for (const [k, ex] of Object.entries(window.KIBO_EXAMPLES)) { const o = document.createElement('option'); o.value = k; o.textContent = ex.title; o.title = ex.desc; exSel.appendChild(o); }
   $('btnLoadEx').onclick = () => {
     const ex = window.KIBO_EXAMPLES[exSel.value];
-    if (ws.getAllBlocks(false).length > 1 && !confirm('載入「' + ex.title + '」會取代目前的積木，確定嗎？\n（建議先按 💾 存檔）')) return;
-    loadState(ex.ws); ws.cleanUp(); viewTopLeft(); setTimeout(() => { window.KiboDirty = false; }, 500); logLine('sys', '已載入範例：' + ex.title + ' — ' + ex.desc);
+    if (ws.getAllBlocks(false).length > 1 && !confirm('載入「' + ex.title + '」會取代目前的積木，確定嗎？\n（原本的積木會留在「自動存檔」的舊紀錄裡）')) return;
+    loadState(ex.ws, true); projName = '我的程式'; ws.cleanUp(); viewTopLeft(); setTimeout(() => { window.KiboDirty = false; }, 500); logLine('sys', '已載入範例：' + ex.title + ' — ' + ex.desc);
   };
-  // 自動存檔
+  // 積木有改（自動存檔在 autosave.js）
   let saveTimer = null;
   ws.addChangeListener((e) => {
     if (e.isUiEvent) return;
     // 程式真的改了，舊的叉叉就不準了（只是搬動旁邊的積木不算）
     if (errMark && (!ws.getBlockById(errMark.id) || (!ws.isDragging() && window.KiboGen.genJS(ws).code !== errMark.code))) clearErrMark();
     clearTimeout(saveTimer);
-    window.KiboDirty = true; // 有改過積木：重新整理前要提醒（網頁不會記住積木）
+    window.KiboDirty = true; // autosave.js 存好以後會改回 false；存不了時，離開前才提醒
     saveTimer = setTimeout(refreshCode, 300);
   });
   // 存檔／開啟／下載 Python
@@ -84,7 +100,7 @@
   $('saveCancel').onclick = () => $('saveDlg').close();
   $('saveDlg').querySelector('form').onsubmit = () => {
     const n = cleanName($('saveName').value); if (!n) return false;
-    projName = n;
+    projName = n; if (window.KiboApp.renamed) window.KiboApp.renamed();
     download(n + '.json', JSON.stringify(Blockly.serialization.workspaces.save(ws), null, 1), 'application/json');
     logLine('sys', '已存檔：' + n + '.json（在瀏覽器的「下載」資料夾）');
   };
@@ -127,7 +143,8 @@
   const mainEl = document.querySelector('main');
   function setSide(open) {
     mainEl.classList.toggle('side-hidden', !open);
-    $('btnSide').textContent = open ? '◀ 收起舞台' : '🛰️ 顯示舞台';
+    $('btnSide').textContent = open ? '◀ 收起' + (PHONE.matches ? '' : '舞台') : '🛰️ ' + (PHONE.matches ? '' : '顯示') + '舞台';
+    if (!open && PHONE.matches) setPrint(false); // 手機：位置留給積木
     Blockly.svgResize(ws); window.dispatchEvent(new Event('resize'));
     if (open) refreshCode();
   }
@@ -139,6 +156,14 @@
     window.dispatchEvent(new Event('resize'));
   };
   $('btnSide').onclick = () => setSide(mainEl.classList.contains('side-hidden'));
+
+  // 手機：範例、存檔、名字收在 ☰ 裡；舞台的設定收在 ⚙️ 裡
+  const more = $('more'), closeMore = () => more.classList.remove('open');
+  $('btnMore').onclick = (e) => { e.stopPropagation(); more.classList.toggle('open'); };
+  more.addEventListener('click', (e) => { if (e.target.closest('button')) closeMore(); });
+  window.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('#more, #btnMore')) closeMore(); }, true);
+  $('btnCtl').onclick = () => { document.querySelector('.simctl').classList.toggle('open'); window.dispatchEvent(new Event('resize')); };
+  PHONE.addEventListener('change', () => { closeMore(); setSide(!mainEl.classList.contains('side-hidden')); });
 
   // ---------------- 分頁、分隔線 ----------------
   document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
@@ -406,12 +431,12 @@
   };
   $('btnStop').onclick = () => { if (runner) runner.stop(); };
 
-  // ---------------- 啟動：每次打開都是「0. 官方範例」，不記住上次的積木 ----------------
+  // ---------------- 啟動：先放「0. 官方範例」；autosave.js 再接回上次的積木 ----------------
   try { localStorage.removeItem(STORE); } catch (_) {}
   try { loadState(window.KIBO_EXAMPLES.official.ws); } catch (e) { console.error(e); loadState(window.KIBO_EXAMPLES.empty.ws); }
   exSel.value = 'official';
   setTimeout(() => { window.KiboDirty = false; }, 500);
-  // 改過積木又要離開／重新整理時，提醒先存檔
+  // 自動存檔存不了（例如無痕模式）時，離開前提醒
   window.addEventListener('beforeunload', (e) => { if (window.KiboDirty && !window.KiboUpdating) { e.preventDefault(); e.returnValue = ''; } });
   logLine('sys', '歡迎使用 Kibo 積木！從左邊拖積木到工作區，接在「🚩 當 程式開始執行 時」底下，再按 🚩 執行。');
 })();

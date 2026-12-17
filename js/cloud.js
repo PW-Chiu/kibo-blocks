@@ -29,9 +29,9 @@
     if ($('nameChip')) return; // 連到老師伺服器時 live.js 已經做了
     const chip = document.createElement('button');
     chip.id = 'nameChip'; chip.className = 'namechip'; chip.title = '我的名字（老師用來認人，按一下可以改）。上課時離開這個畫面，老師會看到';
-    const eye = document.createElement('span'); eye.id = 'watchBadge'; eye.className = 'watchbadge'; eye.hidden = true; eye.textContent = '👀 老師正在看你的畫面';
-    const grp = document.createElement('div'); grp.className = 'group'; grp.append(chip, eye);
-    document.querySelector('#topbar .spacer').before(grp);
+    const eye = document.createElement('span'); eye.id = 'watchBadge'; eye.className = 'watchbadge'; eye.hidden = true; eye.innerHTML = '👀<span class="lbl"> 老師正在看你的畫面</span>';
+    const grp = document.createElement('div'); grp.className = 'group'; grp.append(chip);
+    $('more').appendChild(grp); document.querySelector('#topbar .spacer').before(eye);
     const show = () => { chip.textContent = isTeacher() ? '👩‍🏫 老師' : '👤 ' + (name() || '輸入名字'); };
     window.addEventListener('storage', (e) => { if (e.key === TEACHER) { show(); onName(); } }); // 在別的分頁登入了老師
     chip.onclick = () => {

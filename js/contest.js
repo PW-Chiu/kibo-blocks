@@ -37,7 +37,7 @@
 
   function build() {
     const btn = document.createElement('button');
-    btn.id = 'btnContest'; btn.className = 'contest'; btn.textContent = '🏁 比賽';
+    btn.id = 'btnContest'; btn.className = 'contest'; btn.innerHTML = '🏁<span class="lbl"> 比賽</span>';
     btn.title = '把目前的程式送去比賽，老師的電腦會重新跑分並放上排行榜';
     const grp = document.createElement('div'); grp.className = 'group'; grp.appendChild(btn);
     document.querySelector('#topbar .spacer').after(grp);

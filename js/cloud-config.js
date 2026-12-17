@@ -11,3 +11,6 @@ window.KIBO_FIREBASE = {
   messagingSenderId: '459962144659',
   appId: '1:459962144659:web:4bb3d1aaa9cbf345dc7a66',
 };
+
+// 學生把積木存到「自己的」Google 雲端硬碟用的用戶端 ID（公開資料，不是密碼）。空白 = 不顯示這個功能，只存在自己的裝置
+window.KIBO_GOOGLE_CLIENT = '';

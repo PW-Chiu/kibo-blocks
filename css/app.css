@@ -1,6 +1,6 @@
 :root { --bg: #f5f7fb; --bar: #4c97ff; --bar2: #3373cc; --ink: #222; --muted: #667; --panel: #fff; --line: #d9dee8; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+html, body { margin: 0; height: 100%; height: 100dvh; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
 body { display: flex; flex-direction: column; overflow: hidden; }
 #topbar { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: var(--bar); color: #fff; flex-wrap: wrap; }
 #topbar .brand { font-size: 18px; white-space: nowrap; }
@@ -60,7 +60,7 @@ main { flex: 1; display: flex; min-height: 0; }
 /* Blockly 積木的字型 */
 .blocklyText, .blocklyFlyoutLabelText, .blocklyTreeLabel { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif !important; }
 /* 手機、小平板：舞台打開時整個畫面換成舞台（不要擠在積木下面），收起時回到積木 */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) and (max-width: 1000px) {
   #topbar { gap: 6px; padding: 4px 6px; }
   #topbar .sub, #topbar .brand b + .sub { display: none; }
   #topbar .brand { font-size: 15px; }
@@ -98,14 +98,7 @@ main.side-hidden #side, main.side-hidden #splitter { display: none; }
   padding: 4px 8px; border-radius: 6px; pointer-events: none; font-variant-numeric: tabular-nums; display: none; }
 #stage.fs { position: fixed; inset: 0; z-index: 1000; height: 100vh !important; height: 100dvh !important; min-height: 0; }
 #stage.fs .minihud { display: block; }
-@media (max-width: 900px) { #stage .minihud { display: block; } }
-@media (max-width: 600px) {
-  #btnSave, #btnOpen, #btnPy { display: none; }
-  #topbar .brand b { display: none; }
-  #topbar label { font-size: 0; } /* 只留「範例」下拉選單本身 */
-  #topbar select { font-size: 13px; max-width: 130px; }
-  #stage { flex: 0 0 55vh !important; }
-}
+@media (max-width: 900px), (max-height: 500px) and (max-width: 1000px) { #stage .minihud { display: block; } }
 
 /* 手機長按積木時，不要跳出 iOS 的選字／放大鏡 */
 #blocklyArea, #blocklyArea * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -155,3 +148,64 @@ button.namechip { background: rgba(255,255,255,.2); color: #fff; }
 .kibo-err-badge .bg { fill: #e53935; stroke: #fff; stroke-width: 2.5; }
 .kibo-err-badge .x { stroke: #fff; stroke-width: 4; stroke-linecap: round; fill: none; }
 #printOut .goerr { margin-left: 10px; padding: 2px 10px; font-size: 13px; background: #e53935; color: #fff; }
+
+/* ☁️ 自動存檔 */
+#more { display: contents; }
+#btnMore, #btnCtl { display: none; }
+.notebar { position: fixed; top: 0; left: 0; right: 0; z-index: 1900; background: #ffb400; color: #3a2a00; font-weight: bold; text-align: center; padding: 8px; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.notebar button { margin: 6px 4px 0; }
+#autoDlg { border: 0; border-radius: 12px; padding: 18px 20px; width: min(440px, 92vw); max-height: 88dvh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); color: #222; font-size: 14px; }
+#autoDlg::backdrop { background: rgba(0,0,0,.35); }
+#autoDlg h3 { margin: 0 0 6px; } #autoDlg h4 { margin: 14px 0 4px; font-size: 14px; color: var(--bar2); } #autoDlg p { margin: 4px 0; }
+#autoDlg .n { font-size: 12.5px; color: #666; } #autoDlg #auErr { color: #c62828; }
+#autoDlg #auCode { font: bold 20px Consolas, Menlo, monospace; letter-spacing: 1px; -webkit-user-select: text; user-select: text; }
+#autoDlg .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; } #autoDlg .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#autoDlg input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 7px 10px; border: 1px solid #bbb; border-radius: 8px; }
+#autoDlg button { background: #eef2f8; white-space: nowrap; } #autoDlg .btns { text-align: right; margin-top: 12px; }
+
+/* 📱 手機：直的、橫的都用這一套。條件要和 app.js 的 PHONE 一樣 */
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) {
+  .lbl { display: none; }
+  #topbar { position: relative; z-index: 500; flex-wrap: nowrap; gap: 6px; padding: 4px 6px; }
+  #topbar .brand { display: none; }
+  #topbar > button, #topbar .group button { min-height: 36px; white-space: nowrap; }
+  #btnMore, #btnCtl { display: block; }
+  #btnMore { font-size: 18px; min-width: 40px; }
+  #more { display: none; position: absolute; top: 100%; left: 0; width: min(330px, 100vw); max-height: calc(100dvh - 46px); overflow: auto; padding: 10px; background: var(--bar); border-radius: 0 0 12px 0; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  #more.open { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  #more .group button { flex: 1; } #more #btnLoadEx { flex: 0 0 auto; }
+  #more .group label { flex: 1; min-width: 0; font-size: 0; }
+  #more select { width: 100%; max-width: none; font-size: 15px; min-height: 36px; }
+  #more > button { min-height: 36px; }
+
+  /* 積木選單窄一點；用兩指縮放，所以不放＋－按鈕 */
+  .blocklyToolbox { padding: 2px 0; }
+  .blocklyToolboxCategory { height: auto; line-height: 20px; padding: 5px 8px 5px 6px; margin: 0; }
+  .blocklyToolboxCategoryIcon { display: none; }
+  .blocklyToolboxCategoryLabel { font-size: 14px !important; line-height: 20px; }
+  .blocklyZoomIn, .blocklyZoomOut { display: none; }
+
+  #blocklyArea { min-width: 0; }
+  #printBox .pbar { padding: 2px 8px; }
+  #printBox .pbar span { visibility: hidden; }
+  #printOut { height: 110px; font-size: 13px; }
+
+  .tabs .tab, #btnCtl { padding: 7px 8px; white-space: nowrap; }
+  #btnCtl { margin-left: auto; background: transparent; color: var(--muted); }
+  .simctl { display: none; } .simctl.open { display: flex; gap: 8px 14px; }
+  #stage { flex: 0 0 52dvh; min-height: 0; }
+}
+/* 手機橫放：舞台在左、print 在右，都看得到 */
+@media (max-height: 500px) and (max-width: 1000px) and (orientation: landscape) {
+  main:not(.side-hidden) { flex-direction: row; }
+  main:not(.side-hidden) #side { width: auto; }
+  main:not(.side-hidden) #blocklyArea { flex: 0 0 34%; }
+  main:not(.side-hidden) #printBox { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  main:not(.side-hidden) #printOut { display: block; flex: 1; height: auto; min-height: 0; }
+  main:not(.side-hidden) #printToggle { display: none; }
+  .tabs .tab, #btnCtl { padding: 4px 8px; }
+  #stage { flex: 0 0 calc(100% - 46px); }
+  #printOut { height: 80px; }
+}
+@media (max-width: 1420px) { #topbar .sub { display: none; } }
+@media (min-width: 901px) and (max-width: 1300px) { #topbar { gap: 8px; padding: 6px 8px; } #topbar select { max-width: 150px; } #topbar button { padding: 6px 9px; } }

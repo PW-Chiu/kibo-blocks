@@ -5,7 +5,7 @@
   function banner() {
     if (shown) return; shown = true;
     const d = document.createElement('div'); d.id = 'updBar';
-    d.innerHTML = '🔄 老師更新了網頁！按「更新」換成新版（現在的積木會不見，需要的話先按 💾 存檔）。 <button id="updGo">更新</button> <button id="updLater">等一下</button>';
+    d.innerHTML = '🔄 老師更新了網頁！按「更新」換成新版（現在的積木會自動存好）。 <button id="updGo">更新</button> <button id="updLater">等一下</button>';
     document.body.prepend(d);
     document.getElementById('updGo').onclick = () => { window.KiboUpdating = true; location.reload(); };
     document.getElementById('updLater').onclick = () => { d.remove(); shown = false; };

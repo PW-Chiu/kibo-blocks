@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Kibo 積木 — Kibo-RPC 程式學習工具</title>
 <meta name="description" content="Kibo 積木：用拖拉積木學 Kibo-RPC（Kibo 機器人程式競賽）的免費網頁工具。拖積木控制 Int-Ball2，在 3D 太空站裡模擬飛行，不用安裝。">
 <link rel="canonical" href="https://pw-chiu.github.io/kibo-blocks/">
@@ -15,6 +15,8 @@
 <body>
 <header id="topbar">
   <div class="brand">🛰️ <b>Kibo 積木</b><span class="sub">Kibo-RPC 第 7 屆程式學習工具</span></div>
+  <button id="btnMore" title="範例、存檔、開啟、名字">☰</button>
+  <div id="more">
   <div class="group">
     <label>範例 <select id="exampleSel"></select></label>
     <button id="btnLoadEx" title="載入選擇的範例（會取代目前的積木）">載入</button>
@@ -25,13 +27,14 @@
     <input type="file" id="fileOpen" accept=".json" hidden>
     <button id="btnPy" hidden title="下載可以直接放進比賽模擬器的 user_template.py">🐍 下載 Python</button>
   </div>
+  </div>
   <div class="spacer"></div>
   <div class="group">
-    <button id="btnSide" title="打開／收起右邊的舞台、檢查點資料、說明">🛰️ 顯示舞台</button>
+    <button id="btnSide" title="打開／收起右邊的舞台、檢查點資料、說明">🛰️ <span class="lbl">顯示</span>舞台</button>
   </div>
   <div class="group run">
     <button id="btnRun" class="flag" title="開始模擬">🚩 執行</button>
-    <button id="btnStop" class="stop" title="停止" disabled>⏹ 停止</button>
+    <button id="btnStop" class="stop" title="停止" disabled>⏹<span class="lbl"> 停止</span></button>
   </div>
 </header>
 <dialog id="saveDlg">
@@ -58,6 +61,7 @@
       <button class="tab" data-tab="data">📋 檢查點資料</button>
       <button class="tab" data-tab="code" hidden>🐍 Python 程式</button>
       <button class="tab" data-tab="help">❓ 說明</button>
+      <button id="btnCtl" title="任務、組別、速度等設定">⚙️ 設定</button>
     </div>
     <div class="pane active" id="pane-stage">
       <div class="simctl">
@@ -120,7 +124,7 @@
       document.body.appendChild(e);
     });
   }
-  var FALLBACK = ["vendor/blockly/blockly_compressed.js", "vendor/blockly/blocks_compressed.js", "vendor/blockly/javascript_compressed.js", "vendor/blockly/python_compressed.js", "vendor/blockly/msg/zh-hant.js", "js/lang-tw.js", "missions/missions.js", "js/layouts.js", "js/kmath.js", "js/sim.js", "js/blocks.js", "js/generators.js", "js/unlock.js", "js/runtime.js", "js/toolbox.js", "js/examples.js", "js/help.js", "js/stage3d.js", "js/app.js", "js/touch.js", "js/contest.js", "js/live.js", "js/update.js", "js/cloud-config.js", "js/cloud.js"];
+  var FALLBACK = ["vendor/blockly/blockly_compressed.js", "vendor/blockly/blocks_compressed.js", "vendor/blockly/javascript_compressed.js", "vendor/blockly/python_compressed.js", "vendor/blockly/msg/zh-hant.js", "js/lang-tw.js", "missions/missions.js", "js/layouts.js", "js/kmath.js", "js/sim.js", "js/blocks.js", "js/generators.js", "js/unlock.js", "js/runtime.js", "js/toolbox.js", "js/examples.js", "js/help.js", "js/stage3d.js", "js/app.js", "js/cloud-config.js", "js/autosave.js", "js/touch.js", "js/contest.js", "js/live.js", "js/update.js", "js/cloud.js"];
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
     .then(function (d) { if (!d.scripts) d.scripts = FALLBACK; go(d); })
     .catch(function () { go({ v: String(Date.now()), scripts: FALLBACK }); });

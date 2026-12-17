@@ -1,5 +1,5 @@
 {
- "v": "20261217065144",
+ "v": "20261217130810",
  "scripts": [
   "vendor/blockly/blockly_compressed.js",
   "vendor/blockly/blocks_compressed.js",
@@ -20,11 +20,12 @@
   "js/help.js",
   "js/stage3d.js",
   "js/app.js",
+  "js/cloud-config.js",
+  "js/autosave.js",
   "js/touch.js",
   "js/contest.js",
   "js/live.js",
   "js/update.js",
-  "js/cloud-config.js",
   "js/cloud.js"
  ]
 }

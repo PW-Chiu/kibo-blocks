@@ -12,9 +12,9 @@
   function ui() {
     const chip = document.createElement('button');
     chip.id = 'nameChip'; chip.className = 'namechip'; chip.title = '我的名字（老師用來認人，按一下可以改）';
-    const eye = document.createElement('span'); eye.id = 'watchBadge'; eye.className = 'watchbadge'; eye.hidden = true; eye.textContent = '👀 老師正在看你的畫面';
-    const grp = document.createElement('div'); grp.className = 'group'; grp.append(chip, eye);
-    document.querySelector('#topbar .spacer').before(grp);
+    const eye = document.createElement('span'); eye.id = 'watchBadge'; eye.className = 'watchbadge'; eye.hidden = true; eye.innerHTML = '👀<span class="lbl"> 老師正在看你的畫面</span>';
+    const grp = document.createElement('div'); grp.className = 'group'; grp.append(chip);
+    $('more').appendChild(grp); document.querySelector('#topbar .spacer').before(eye);
     const show = () => { chip.textContent = '👤 ' + (name() || '輸入名字'); };
     chip.onclick = () => { const n = prompt('你的名字是？（老師用來認人）', name()); if (n != null && n.trim()) { localStorage.setItem(NAME, n.trim().slice(0, 20)); show(); tick(true); } };
     show();
