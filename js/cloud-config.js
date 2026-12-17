@@ -13,4 +13,4 @@ window.KIBO_FIREBASE = {
 };
 
 // 學生把積木存到「自己的」Google 雲端硬碟用的用戶端 ID（公開資料，不是密碼）。空白 = 不顯示這個功能，只存在自己的裝置
-window.KIBO_GOOGLE_CLIENT = '';
+window.KIBO_GOOGLE_CLIENT = '459962144659-426get69f3q0k1m4pjdsroh8h1ksgeld.apps.googleusercontent.com';
