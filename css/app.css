@@ -154,14 +154,16 @@ button.namechip { background: rgba(255,255,255,.2); color: #fff; }
 #btnMore, #btnCtl { display: none; }
 .notebar { position: fixed; top: 0; left: 0; right: 0; z-index: 1900; background: #ffb400; color: #3a2a00; font-weight: bold; text-align: center; padding: 8px; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 .notebar button { margin: 6px 4px 0; }
-#autoDlg { border: 0; border-radius: 12px; padding: 18px 20px; width: min(440px, 92vw); max-height: 88dvh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); color: #222; font-size: 14px; }
-#autoDlg::backdrop { background: rgba(0,0,0,.35); }
-#autoDlg h3 { margin: 0 0 6px; } #autoDlg h4 { margin: 14px 0 4px; font-size: 14px; color: var(--bar2); } #autoDlg p { margin: 4px 0; }
-#autoDlg .n { font-size: 12.5px; color: #666; } #autoDlg #auErr { color: #c62828; }
-#autoDlg #auCode { font: bold 20px Consolas, Menlo, monospace; letter-spacing: 1px; -webkit-user-select: text; user-select: text; }
-#autoDlg .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; } #autoDlg .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#autoDlg input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 7px 10px; border: 1px solid #bbb; border-radius: 8px; }
-#autoDlg button { background: #eef2f8; white-space: nowrap; } #autoDlg .btns { text-align: right; margin-top: 12px; }
+dialog.auto { border: 0; border-radius: 12px; padding: 18px 20px; width: min(440px, 92vw); max-height: 88dvh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); color: #222; font-size: 14px; }
+dialog.auto::backdrop { background: rgba(0,0,0,.35); }
+dialog.auto h3 { margin: 0 0 6px; } dialog.auto h4 { margin: 14px 0 4px; font-size: 14px; color: var(--bar2); } dialog.auto p { margin: 4px 0; }
+dialog.auto .n { font-size: 12.5px; color: #666; } dialog.auto .err { color: #c62828; }
+dialog.auto #auCode { font: bold 20px Consolas, Menlo, monospace; letter-spacing: 1px; -webkit-user-select: text; user-select: text; }
+dialog.auto .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; } dialog.auto .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+dialog.auto input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 7px 10px; border: 1px solid #bbb; border-radius: 8px; }
+dialog.auto button { background: #eef2f8; white-space: nowrap; } dialog.auto .btns { text-align: right; margin-top: 12px; }
+
+dialog.auto .row .ext { flex: 0 0 auto; color: #666; } dialog.auto .row[hidden] { display: none; } dialog.auto button.main { background: var(--bar); color: #fff; }
 
 /* 📱 手機：直的、橫的都用這一套。條件要和 app.js 的 PHONE 一樣 */
 @media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) {

@@ -33,7 +33,7 @@
   const undo0 = ws.undo.bind(ws); ws.undo = (redo) => { try { undo0(redo); } catch (e) { console.warn('復原略過一步', e); } };
   let errMark = null; // 出錯的積木（叉叉）
   window.KiboApp = { get world() { return world; }, get running() { return !!runner; },
-    load: (s) => loadState(s), viewTopLeft: () => viewTopLeft(), get name() { return projName; }, set name(n) { projName = n; } };
+    load: (s) => loadState(s), viewTopLeft: () => viewTopLeft(), cleanName: (n) => cleanName(n), get name() { return projName; }, set name(n) { projName = n; } };
 
   // 先在看不見的地方試載一次：檔案壞掉的話就不要動到目前的積木
   function checkState(state) {
